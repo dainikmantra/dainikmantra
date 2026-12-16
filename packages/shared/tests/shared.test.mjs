@@ -1,0 +1,277 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  AARTI_CATALOG,
+  AUDIO_LIBRARY,
+  BHAKTI_AUDIO_CATEGORIES,
+  BRAND,
+  buildDemoHoroscopeStore,
+  DEITIES,
+  DEITY_IMAGE_COLLECTION,
+  DEITY_IMAGES,
+  DEITY_WEEKDAY_RELATIONS,
+  FESTIVAL_GUIDES,
+  getAartiAudio,
+  getAdjacentHoroscopeDates,
+  getAudioById,
+  getAvailableAudioByCategory,
+  getAvailableAudioByDeity,
+  getDeitiesForWeekday,
+  getHoroscopeSignForDateIst,
+  getIstDateContext,
+  getMantraBySlug,
+  getPoojaGuideByDeityId,
+  getUpcomingDarshanSchedule,
+  getWeekdaysForDeity,
+  MANTRA_CATEGORIES,
+  MUSIC_CATEGORIES,
+  POOJA_GUIDES,
+  RASHIFAL_LIST,
+  SAMPLE_MUSIC_TRACKS,
+  scheduleImageForIstDate,
+  searchAudioLibrary,
+  selectDailyDeityImage,
+  setImageActiveState,
+  setImageApprovalStatus,
+  SPECIAL_OCCASION_SCHEDULES,
+  VERIFIED_MANTRAS,
+  WEEKDAYS,
+} = require('../.test-dist/index.js');
+
+test('IST date context resolves midnight transition accurately in Asia/Kolkata', () => {
+  const utcEvening = new Date('2026-12-16T18:45:00.000Z');
+  const ist = getIstDateContext(utcEvening);
+  assert.equal(ist.isoDateIst, '2026-12-17');
+  assert.equal(ist.weekdayKey, 'thursday');
+  assert.equal(ist.weekdayHindi, 'गुरुवार');
+});
+
+test('All 7 weekdays exist and every weekday has multiple selectable deities (many-to-many)', () => {
+  assert.equal(WEEKDAYS.length, 7);
+  assert.ok(DEITY_WEEKDAY_RELATIONS.length >= 18);
+
+  for (const w of WEEKDAYS) {
+    const options = getDeitiesForWeekday(w.key);
+    assert.ok(options.length >= 2, `Expected >=2 deities for ${w.key}, got ${options.length}`);
+  }
+
+  // Verify a deity can appear on multiple weekdays (e.g., Shiva on Monday & Saturday)
+  const shivaDays = getWeekdaysForDeity('deity-shiva');
+  assert.ok(shivaDays.length >= 2);
+});
+
+test('All 11 deities have complete 15-part Pooja Guides and valid linked mantras', () => {
+  assert.equal(DEITIES.length, 11);
+  assert.equal(POOJA_GUIDES.length, 11);
+
+  for (const deity of DEITIES) {
+    const guide = getPoojaGuideByDeityId(deity.id);
+    assert.ok(guide, `Missing pooja guide for ${deity.slug}`);
+    assert.ok(guide.samagriItems.length >= 3);
+    assert.ok(guide.stepsHindi.length >= 3);
+    assert.ok(guide.relevantMantraSlugs.length >= 1);
+    assert.ok(guide.aartiInfo.titleHindi.length > 3);
+    assert.ok(guide.concludingPracticesHindi.length >= 1);
+    assert.ok(guide.importantNotesHindi.length > 10);
+    assert.ok(guide.sourceReference.length > 5);
+
+    for (const mSlug of guide.relevantMantraSlugs) {
+      assert.ok(getMantraBySlug(mSlug), `Broken mantra link ${mSlug} in ${guide.slug}`);
+    }
+  }
+});
+
+test('Mantra library covers all 13 categories without duplicates and with complete metadata', () => {
+  assert.equal(MANTRA_CATEGORIES.length, 13);
+  assert.equal(VERIFIED_MANTRAS.length, 25);
+
+  const ids = new Set();
+  const slugs = new Set();
+
+  for (const cat of MANTRA_CATEGORIES) {
+    const inCat = VERIFIED_MANTRAS.filter((m) => m.categoryKey === cat.key);
+    assert.ok(inCat.length >= 1, `Category ${cat.key} has no mantras`);
+  }
+
+  for (const m of VERIFIED_MANTRAS) {
+    assert.ok(!ids.has(m.id), `Duplicate mantra id: ${m.id}`);
+    assert.ok(!slugs.has(m.slug), `Duplicate mantra slug: ${m.slug}`);
+    ids.add(m.id);
+    slugs.add(m.slug);
+
+    assert.ok(m.verificationStatus === 'VERIFIED' || m.verificationStatus === 'NEEDS_REVIEW');
+    assert.ok(m.sanskritDevanagari.length > 3);
+    assert.ok(m.hindiPronunciation.length > 3);
+    assert.ok(m.wordByWordMeaningHindi.length >= 2, `Missing word meanings for ${m.slug}`);
+    assert.ok(m.hindiMeaning.length > 10);
+    assert.ok(m.sourceTitleHindi.length > 3);
+    assert.ok(m.sourceReference.length > 5);
+  }
+});
+
+test('Festival guides and Rashis are structured cleanly', () => {
+  assert.equal(FESTIVAL_GUIDES.length, 8);
+  assert.equal(RASHIFAL_LIST.length, 12);
+  assert.equal(BRAND.colors.primary, '#E58A24');
+});
+
+test('Deity image metadata covers all 11 deities with valid files for READY portraits', () => {
+  for (const deity of DEITIES) {
+    const meta = DEITY_IMAGES[deity.theme];
+    assert.ok(meta, `Missing image metadata for ${deity.slug}`);
+    assert.equal(meta.aspectRatio, '3:4');
+    assert.ok(meta.altHindi.length > 10);
+    assert.ok(meta.altEnglish.length > 10);
+    assert.ok(meta.licenseNote.length > 10);
+    if (meta.status === 'READY') {
+      const webFile = path.resolve(import.meta.dirname, '../../../apps/web/public', meta.webImagePath.replace(/^\//, ''));
+      const mobFile = path.resolve(import.meta.dirname, '../../../apps/mobile/assets', meta.mobileAssetKey);
+      assert.ok(fs.existsSync(webFile), `Missing web portrait: ${webFile}`);
+      assert.ok(fs.existsSync(mobFile), `Missing mobile portrait: ${mobFile}`);
+    }
+  }
+});
+
+test('Daily image rotation is deterministic per IST day, avoids consecutive repeats, and honors festival/admin rules', () => {
+  assert.equal(SPECIAL_OCCASION_SCHEDULES.length, 8);
+
+  const baseImg = DEITY_IMAGE_COLLECTION[0];
+  const secondApproved = { ...baseImg, id: 'img-shiva-02', titleHindi: 'शिव दर्शन 2', sortOrder: 2 };
+  const thirdRejected = { ...baseImg, id: 'img-shiva-03', approvalStatus: 'REJECTED', sortOrder: 3 };
+  const fourthFestival = {
+    ...baseImg,
+    id: 'img-shiva-shivratri',
+    titleHindi: 'महाशिवरात्रि विशेष दर्शन',
+    festivalSlug: 'maha-shivratri',
+    sortOrder: 4,
+  };
+  const customCollection = [baseImg, secondApproved, thirdRejected, fourthFestival];
+
+  // Same IST calendar day (morning vs night) yields the exact same image
+  const istMorning = new Date('2026-12-16T01:00:00.000Z'); // 06:30 IST on Dec 16
+  const istNight = new Date('2026-12-16T18:00:00.000Z');   // 23:30 IST on Dec 16
+  const sel1 = selectDailyDeityImage('deity-shiva', { now: istMorning, collection: customCollection });
+  const sel2 = selectDailyDeityImage('deity-shiva', { now: istNight, collection: customCollection });
+  assert.equal(sel1.dateIst, '2026-12-16');
+  assert.equal(sel1.image?.id, sel2.image?.id);
+
+  // Next IST day (00:15 IST on Dec 17) picks a different image when >= 2 approved images exist
+  const nextIstDay = new Date('2026-12-16T18:45:00.000Z');
+  const selNext = selectDailyDeityImage('deity-shiva', { now: nextIstDay, collection: customCollection });
+  assert.equal(selNext.dateIst, '2026-12-17');
+  assert.notEqual(selNext.image?.id, sel1.image?.id);
+  assert.notEqual(selNext.image?.id, 'img-shiva-03'); // Rejected never shown
+
+  // Festival override takes priority over normal daily rotation
+  const festSel = selectDailyDeityImage('deity-shiva', {
+    now: istMorning,
+    activeFestivalSlug: 'maha-shivratri',
+    collection: customCollection,
+  });
+  assert.equal(festSel.selectionReason, 'festival_override');
+  assert.equal(festSel.image?.id, 'img-shiva-shivratri');
+
+  // Admin helpers: disable image + schedule date + upcoming schedule
+  const disabled = setImageActiveState(customCollection, 'img-shiva-02', false);
+  const fallbackSel = selectDailyDeityImage('deity-shiva', { now: nextIstDay, collection: disabled });
+  assert.equal(fallbackSel.image?.id, 'img-shiva-01');
+  assert.equal(fallbackSel.selectionReason, 'last_approved_fallback');
+
+  const reApproved = setImageApprovalStatus(disabled, 'img-shiva-03', 'APPROVED');
+  const scheduled = scheduleImageForIstDate(reApproved, 'img-shiva-03', '2026-12-20');
+  const schedSel = selectDailyDeityImage('deity-shiva', {
+    isoDateIstOverride: '2026-12-20',
+    collection: scheduled,
+  });
+  assert.equal(schedSel.selectionReason, 'scheduled_date');
+  assert.equal(schedSel.image?.id, 'img-shiva-03');
+
+  const upcoming = getUpcomingDarshanSchedule('deity-shiva', 5, {
+    startDate: istMorning,
+    collection: customCollection,
+  });
+  assert.equal(upcoming.length, 5);
+
+  // Zero approved images returns null (never unrelated deity)
+  const emptySel = selectDailyDeityImage('deity-durga');
+  assert.equal(emptySel.image, null);
+  assert.equal(emptySel.selectionReason, 'none_available');
+});
+
+test('Date-wise Horoscope service serves all 12 signs for valid dates and returns null for missing dates', () => {
+  const refDate = new Date('2026-12-16T10:00:00.000Z');
+  const store = buildDemoHoroscopeStore(refDate);
+  const todayResult = getHoroscopeSignForDateIst('2026-12-16', 'mesh', store);
+  assert.ok(todayResult);
+  assert.equal(todayResult.record.entries.length, 12);
+  assert.equal(todayResult.record.isDemoContent, true);
+  assert.equal(todayResult.item.nameHindi, 'मेष');
+
+  const adj = getAdjacentHoroscopeDates('2026-12-16', store);
+  assert.equal(adj.prevDateIst, '2026-12-15');
+  assert.equal(adj.nextDateIst, null);
+
+  // Missing/future date returns null instead of stale prediction
+  const missingResult = getHoroscopeSignForDateIst('2026-12-30', 'mesh', store);
+  assert.equal(missingResult, null);
+});
+
+test('Devotional Music tracks cover 6 categories, real original WAV files exist, and unavailable tracks have no fake URLs', () => {
+  assert.equal(MUSIC_CATEGORIES.length, 6);
+  assert.equal(SAMPLE_MUSIC_TRACKS.length, 6);
+
+  let playableCount = 0;
+  let unavailableCount = 0;
+  for (const track of SAMPLE_MUSIC_TRACKS) {
+    if (track.licenseStatus === 'original_public_domain') {
+      playableCount++;
+      assert.ok(track.audioUrl);
+      const audioPath = path.resolve(import.meta.dirname, '../../../apps/web/public', track.audioUrl.replace(/^\//, ''));
+      assert.ok(fs.existsSync(audioPath), `Missing audio file: ${audioPath}`);
+    } else {
+      unavailableCount++;
+      assert.equal(track.audioUrl, undefined);
+    }
+  }
+  assert.equal(playableCount, 3);
+  assert.equal(unavailableCount, 3);
+});
+
+test('Bhakti Audio Library has all 8 categories, 10 God-wise Aarti entries, and 100% real audio/image files on disk', () => {
+  assert.equal(BHAKTI_AUDIO_CATEGORIES.length, 8);
+  assert.equal(AARTI_CATALOG.length, 10);
+  assert.equal(AUDIO_LIBRARY.length, 3);
+
+  for (const item of AUDIO_LIBRARY) {
+    assert.equal(item.availabilityStatus, 'AVAILABLE');
+    const diskPath = path.resolve(import.meta.dirname, '../../../apps/web/public', item.filePath.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Missing audio asset on disk: ${diskPath}`);
+    assert.ok(getAudioById(item.id));
+  }
+
+  for (const img of DEITY_IMAGE_COLLECTION) {
+    const imgDiskPath = path.resolve(import.meta.dirname, '../../../apps/web/public', img.storagePath.replace(/^\//, ''));
+    assert.ok(fs.existsSync(imgDiskPath), `Missing deity image asset on disk: ${imgDiskPath}`);
+  }
+
+  for (const aarti of AARTI_CATALOG) {
+    const linked = getAartiAudio(aarti);
+    if (aarti.audioId) {
+      assert.ok(linked);
+    } else {
+      assert.equal(linked, undefined);
+    }
+  }
+
+  assert.equal(getAvailableAudioByCategory('meditation').length, 2);
+  assert.equal(getAvailableAudioByCategory('temple').length, 1);
+  assert.equal(getAvailableAudioByCategory('aarti').length, 0);
+  assert.equal(getAvailableAudioByDeity('deity-shiva').length, 1);
+  assert.equal(searchAudioLibrary('तानपुरा').length, 1);
+  assert.equal(searchAudioLibrary('ॐ', 'meditation').length, 1);
+});

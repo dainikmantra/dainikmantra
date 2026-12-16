@@ -1,0 +1,21 @@
+{
+  "name": "dainikmantra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DainikMantra — हर दिन, हर मंत्र, हर आस्था। Hindu spirituality platform (Web, Android/iOS-ready Mobile, Shared Supabase Backend).",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=@dainikmantra/web run dev",
+    "build:web": "npm --workspace=@dainikmantra/web run build",
+    "dev:mobile": "npm --workspace=@dainikmantra/mobile run start",
+    "test:shared": "npm --workspace=@dainikmantra/shared run test",
+    "typecheck": "npm run --workspaces --if-present typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
