@@ -23,18 +23,13 @@ import {
 } from 'lucide-react';
 import {
   AARTI_CATALOG,
-  AUDIO_LIBRARY,
   BHAKTI_AUDIO_CATEGORIES,
-  DEITIES,
-  getAartiAudio,
-  getAudioById,
-  getAvailableAudioByDeity,
-  searchAudioLibrary,
   type AudioItem,
   type BhaktiAudioCategoryKey,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
 import { useAppState } from '../context/AppStateContext';
+import { useDevotionalContent } from '../context/ContentContext';
 
 function formatAudioTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
@@ -46,6 +41,7 @@ function formatAudioTime(seconds: number): string {
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5] as const;
 
 export function MusicPage() {
+  const { deities, audioTracks, getAudioById } = useDevotionalContent();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCat = (searchParams.get('category') as BhaktiAudioCategoryKey | 'all') || 'all';
   const initialDeity = searchParams.get('deity') || 'deity-shiva';
@@ -99,8 +95,22 @@ export function MusicPage() {
   };
 
   const filteredAudio = useMemo(() => {
-    return searchAudioLibrary(searchQuery, selectedCategory);
-  }, [searchQuery, selectedCategory]);
+    const q = searchQuery.trim().toLowerCase();
+    return audioTracks.filter((item) => {
+      if (item.publicationStatus !== 'PUBLISHED' || item.availabilityStatus !== 'AVAILABLE') {
+        return false;
+      }
+      if (selectedCategory !== 'all' && item.category !== selectedCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.titleHindi.toLowerCase().includes(q) ||
+        item.titleEnglish.toLowerCase().includes(q) ||
+        item.deityNameHindi.toLowerCase().includes(q)
+      );
+    });
+  }, [audioTracks, searchQuery, selectedCategory]);
 
   const filteredAartis = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -115,8 +125,13 @@ export function MusicPage() {
     });
   }, [searchQuery]);
 
-  const selectedDeityObj = DEITIES.find((d) => d.id === selectedPlaylistDeityId) ?? DEITIES[0];
-  const selectedDeityAudio = getAvailableAudioByDeity(selectedDeityObj.id);
+  const selectedDeityObj = deities.find((d) => d.id === selectedPlaylistDeityId) ?? deities[0];
+  const selectedDeityAudio = audioTracks.filter(
+    (item) =>
+      item.deityId === selectedDeityObj.id &&
+      item.publicationStatus === 'PUBLISHED' &&
+      item.availabilityStatus === 'AVAILABLE'
+  );
   const selectedDeityAarti = AARTI_CATALOG.find((a) => a.deityId === selectedDeityObj.id);
 
   const maxSeek =
@@ -162,7 +177,7 @@ export function MusicPage() {
         <div className="notice-box font-hindi" style={{ marginBottom: 24, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <Info size={20} style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <strong>ऑडियो संग्रह स्थिति:</strong> अभी केवल सत्यापित उपलब्ध ऑडियो फाइलें ({AUDIO_LIBRARY.length} मूल ध्यान/मंदिर ट्रैक) सक्रिय हैं। सभी 10 देवताओं के आरती व भजन MP3 <code>public/assets/audio/</code> में जोड़े जाने तक स्पष्ट रूप से <em>"ऑडियो जल्द उपलब्ध होगा।"</em> दर्शाया गया है—कोई नकली MP3 पथ या नकली प्लेबैक नहीं जोड़ा गया है।
+            <strong>ऑडियो संग्रह स्थिति:</strong> अभी केवल सत्यापित उपलब्ध ऑडियो फाइलें ({audioTracks.length} मूल ध्यान/मंदिर ट्रैक) सक्रिय हैं। सभी 10 देवताओं के आरती व भजन MP3 <code>public/assets/audio/</code> या Supabase Storage में जोड़े जाने तक स्पष्ट रूप से <em>"ऑडियो जल्द उपलब्ध होगा।"</em> दर्शाया गया है—कोई नकली MP3 पथ या नकली प्लेबैक नहीं जोड़ा गया है।
           </div>
         </div>
 
@@ -373,7 +388,7 @@ export function MusicPage() {
               className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-secondary' : 'btn-soft'}`}
               onClick={() => handleCategoryChange('all')}
             >
-              सभी ({AUDIO_LIBRARY.length} उपलब्ध)
+              सभी ({audioTracks.length} उपलब्ध)
             </button>
             {BHAKTI_AUDIO_CATEGORIES.map((cat) => (
               <button
@@ -505,7 +520,7 @@ export function MusicPage() {
 
           <div className="grid-2" style={{ gap: 20 }}>
             {filteredAartis.map((entry) => {
-              const linkedAudio = getAartiAudio(entry);
+              const linkedAudio = entry.audioId ? getAudioById(entry.audioId) : undefined;
               const isPlayingThis = linkedAudio && linkedAudio.id === activeTrackId && audioStatus === 'playing';
               return (
                 <article key={entry.id} className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
@@ -602,7 +617,7 @@ export function MusicPage() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
-            {DEITIES.slice(0, 10).map((d) => (
+            {deities.slice(0, 10).map((d) => (
               <button
                 key={d.id}
                 type="button"

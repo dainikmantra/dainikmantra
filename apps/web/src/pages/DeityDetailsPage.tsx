@@ -9,31 +9,47 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
-  DEITIES,
-  getAvailableAudioByDeity,
-  getDeityBySlug,
   getFestivalsByDeityId,
-  getMantraBySlug,
-  getMantrasByDeityId,
-  getPoojaGuideByDeityId,
-  getWeekdaysForDeity,
   POOJA_TRADITION_DISCLAIMER_HINDI,
+  WEEKDAYS,
+  type WeekdayInfo,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
+import { useDevotionalContent } from '../context/ContentContext';
 
 export function DeityDetailsPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const fromDay = searchParams.get('day');
 
-  const deity = (slug ? getDeityBySlug(slug) : undefined) ?? DEITIES[0];
+  const {
+    deities,
+    mantras,
+    audioTracks,
+    weekdayRelations: allWeekdayRelations,
+    getDeityBySlug,
+    getPoojaGuideByDeityId,
+    getMantraBySlug,
+  } = useDevotionalContent();
+
+  const deity = (slug ? getDeityBySlug(slug) : undefined) ?? deities[0];
   const poojaGuide = getPoojaGuideByDeityId(deity.id);
-  const weekdayRelations = getWeekdaysForDeity(deity.id);
-  const deityMantras = getMantrasByDeityId(deity.id);
+  const weekdayRelations = allWeekdayRelations
+    .filter((r) => r.deityId === deity.id && r.publicationStatus === 'PUBLISHED')
+    .map((relation) => ({
+      relation,
+      weekday: WEEKDAYS.find((w) => w.key === relation.weekdayKey),
+    }))
+    .filter((x): x is { relation: typeof x.relation; weekday: WeekdayInfo } => Boolean(x.weekday));
+  const deityMantras = mantras.filter(
+    (m) => m.deityId === deity.id && m.publicationStatus === 'PUBLISHED'
+  );
   const relatedFestivals = getFestivalsByDeityId(deity.id);
   const primaryMantra =
     deityMantras[0] ?? (poojaGuide ? getMantraBySlug(poojaGuide.relevantMantraSlugs[0]) : undefined);
-  const deityAudio = getAvailableAudioByDeity(deity.id);
+  const deityAudio = audioTracks.filter(
+    (a) => a.deityId === deity.id && a.availabilityStatus === 'AVAILABLE' && a.publicationStatus === 'PUBLISHED'
+  );
 
   return (
     <div className="page-section">

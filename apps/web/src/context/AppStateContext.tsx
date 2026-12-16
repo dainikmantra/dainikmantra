@@ -1,9 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
-  AUDIO_LIBRARY,
-  getAudioById,
   getIstDateContext,
-  getMantraBySlug,
+  resolveMediaUrl,
   type AudioItem,
   type DemoUser,
   type JaapSessionRecord,
@@ -13,6 +11,20 @@ import {
   type ReminderPreferences,
   type UserPlaylist,
 } from '@dainikmantra/shared';
+import { useDevotionalContent } from './ContentContext';
+import {
+  getCurrentSession,
+  logoutUser,
+  subscribeAuthStateChange,
+} from '../services/authService';
+import {
+  fetchCloudUserState,
+  flushPendingJaapSessions,
+  loadPendingJaapQueue,
+  syncFavouriteMantra,
+  syncJaapSessionToCloud,
+  syncProfileAndPreferences,
+} from '../services/userSyncService';
 import {
   loadPersistedAppState,
   savePersistedAppState,
@@ -25,6 +37,9 @@ export type AudioPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'u
 
 interface AppStateContextValue {
   user: DemoUser | null;
+  authLoading: boolean;
+  syncNotice: string | null;
+  pendingSyncCount: number;
   selectedRashi: RashiKey;
   favoriteSlugs: string[];
   favoriteAudioIds: string[];
@@ -48,8 +63,8 @@ interface AppStateContextValue {
   isFullPlayerOpen: boolean;
   reminderPrefs: ReminderPreferences;
   dailyDarshanCache: DailyDarshanCache | null;
-  loginDemoUser: (payload: { fullName: string; email: string }) => void;
-  logoutDemoUser: () => void;
+  logoutSession: () => Promise<void>;
+  syncPendingNow: () => Promise<void>;
   updatePreferences: (prefs: { fullName?: string; preferredLanguage?: 'hi' | 'en'; selectedRashi?: RashiKey }) => void;
   setSelectedRashi: (rashi: RashiKey) => void;
   toggleFavorite: (slug: string) => void;
@@ -90,8 +105,18 @@ const AppStateContext = createContext<AppStateContextValue | null>(null);
 const DEBOUNCE_MS = 180;
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const { audioTracks, getAudioById, getMantraBySlug } = useDevotionalContent();
   const initialLoad = useRef(loadPersistedAppState());
-  const [state, setState] = useState<PersistedAppState>(initialLoad.current.state);
+  const [state, setState] = useState<PersistedAppState>(() => {
+    const base = initialLoad.current.state;
+    if (base.user?.id === 'demo-user-1') {
+      return { ...base, user: null };
+    }
+    return base;
+  });
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => loadPendingJaapQueue().length);
   const [storageWarning, setStorageWarning] = useState<string | null>(
     initialLoad.current.hadStorageError
       ? 'ब्राउज़र स्टोरेज पढ़ने में त्रुटि हुई; डिफ़ॉल्ट सत्र आरंभ किया गया है।'
@@ -110,6 +135,105 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const lastTapAtRef = useRef<number>(0);
 
+  const hydrateAuthenticatedUser = useCallback(async (userId: string, email: string, fullName: string) => {
+    const flushRes = await flushPendingJaapSessions(userId);
+    setPendingSyncCount(flushRes.remainingCount);
+
+    const cloud = await fetchCloudUserState(userId, email, fullName);
+    if (cloud.data) {
+      const cloudData = cloud.data;
+      setState((prev) => {
+        const mergedHistoryMap = new Map<string, JaapSessionRecord>();
+        cloudData.jaapHistory.forEach((rec) => mergedHistoryMap.set(rec.id, rec));
+        loadPendingJaapQueue().forEach((rec) => mergedHistoryMap.set(rec.id, rec));
+        const mergedHistory = Array.from(mergedHistoryMap.values())
+          .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+          .slice(0, 50);
+
+        return {
+          ...prev,
+          user: cloudData.profile,
+          selectedRashi: cloudData.profile.selectedRashi,
+          favoriteSlugs: cloudData.favoriteSlugs,
+          jaapHistory: mergedHistory,
+          reminderPrefs: cloudData.reminderPrefs,
+        };
+      });
+      setSyncNotice(
+        flushRes.syncedCount > 0
+          ? `ऑफ़लाइन सहेजे गए ${flushRes.syncedCount} जप सत्र सफलतापूर्वक क्लाउड से सिंक हुए।`
+          : null
+      );
+    } else if (cloud.error) {
+      setState((prev) => ({
+        ...prev,
+        user: {
+          id: userId,
+          fullName: fullName || 'साधक',
+          email,
+          preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
+          selectedRashi: prev.selectedRashi,
+        },
+      }));
+      setSyncNotice(`क्लाउड प्रोफ़ाइल सिंक में समस्या: ${cloud.error}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    void getCurrentSession().then(async (session) => {
+      if (!active) return;
+      if (session?.user) {
+        const metaName =
+          typeof session.user.user_metadata?.full_name === 'string'
+            ? session.user.user_metadata.full_name
+            : 'साधक';
+        await hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+      } else {
+        setState((prev) => (prev.user ? { ...prev, user: null } : prev));
+      }
+      if (active) setAuthLoading(false);
+    });
+
+    const unsubscribe = subscribeAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (session?.user) {
+        const metaName =
+          typeof session.user.user_metadata?.full_name === 'string'
+            ? session.user.user_metadata.full_name
+            : 'साधक';
+        void hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+      } else {
+        setState((prev) => ({ ...prev, user: null }));
+        setSyncNotice(null);
+      }
+      setAuthLoading(false);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [hydrateAuthenticatedUser]);
+
+  const syncPendingNow = useCallback(async () => {
+    if (!state.user || state.user.id === 'demo-user-1') return;
+    const res = await flushPendingJaapSessions(state.user.id);
+    setPendingSyncCount(res.remainingCount);
+    if (res.syncedCount > 0) {
+      setSyncNotice(`ऑफ़लाइन सहेजे गए ${res.syncedCount} जप सत्र क्लाउड पर सहेजे गए।`);
+    }
+  }, [state.user]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      void syncPendingNow();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [syncPendingNow]);
+
   useEffect(() => {
     const ok = savePersistedAppState(state);
     if (!ok) {
@@ -123,7 +247,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const shuffleOn = state.musicPrefs.shuffleOn;
   const playbackRate = state.musicPrefs.playbackRate;
 
-  const activeAudioItem = getAudioById(activeTrackId) ?? AUDIO_LIBRARY[0];
+  const activeAudioItem = getAudioById(activeTrackId) ?? audioTracks[0];
 
   const recordRecentPlay = useCallback((audioId: string, positionSeconds: number) => {
     const nowIso = new Date().toISOString();
@@ -143,7 +267,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const audio = audioRef.current;
       if (!audio) return;
 
-      if (!track || !track.filePath || track.availabilityStatus !== 'AVAILABLE') {
+      const resolvedAudioUrl = resolveMediaUrl(track?.filePath);
+      if (!track || !resolvedAudioUrl || track.availabilityStatus !== 'AVAILABLE') {
         audio.pause();
         audio.removeAttribute('src');
         audio.load();
@@ -159,9 +284,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setAudioError(null);
       setAudioStatus('loading');
 
-      const targetHref = new URL(track.filePath, window.location.origin).href;
+      const targetHref = new URL(resolvedAudioUrl, window.location.origin).href;
       if (audio.src !== targetHref) {
-        audio.src = track.filePath;
+        audio.src = resolvedAudioUrl;
         audio.load();
       }
       audio.volume = musicVolume;
@@ -187,7 +312,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setAudioError('ऑडियो फाइल चलाने में त्रुटि हुई। कृपया फाइल की उपलब्धता या ब्राउज़र अनुमति जाँचें।');
       }
     },
-    [musicVolume, playbackRate, recordRecentPlay]
+    [musicVolume, playbackRate, recordRecentPlay, getAudioById]
   );
 
   useEffect(() => {
@@ -256,14 +381,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (autoPlay) {
         void playTrackElement(trackId, resumeSeconds);
       } else if (audioRef.current) {
+        const resolvedUrl = resolveMediaUrl(track.filePath);
         audioRef.current.pause();
-        audioRef.current.src = track.filePath;
-        audioRef.current.load();
-        setAudioStatus('paused');
-        setAudioError(null);
+        if (resolvedUrl) {
+          audioRef.current.src = resolvedUrl;
+          audioRef.current.load();
+          setAudioStatus('paused');
+          setAudioError(null);
+        }
       }
     },
-    [playTrackElement]
+    [playTrackElement, getAudioById]
   );
 
   const playNextTrack = useCallback(
@@ -271,7 +399,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const pool =
         playlistAudioIds && playlistAudioIds.length > 0
           ? playlistAudioIds.map((id) => getAudioById(id)).filter((x): x is AudioItem => Boolean(x))
-          : AUDIO_LIBRARY;
+          : audioTracks;
       if (pool.length === 0) return;
 
       if (shuffleOn && pool.length > 1) {
@@ -285,7 +413,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const next = pool[(idx + 1) % pool.length];
       selectTrack(next.id, true);
     },
-    [activeTrackId, selectTrack, shuffleOn]
+    [activeTrackId, audioTracks, getAudioById, selectTrack, shuffleOn]
   );
 
   const playPrevTrack = useCallback(
@@ -293,14 +421,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const pool =
         playlistAudioIds && playlistAudioIds.length > 0
           ? playlistAudioIds.map((id) => getAudioById(id)).filter((x): x is AudioItem => Boolean(x))
-          : AUDIO_LIBRARY;
+          : audioTracks;
       if (pool.length === 0) return;
 
       const idx = pool.findIndex((t) => t.id === activeTrackId);
       const prevIdx = (idx - 1 + pool.length) % pool.length;
       selectTrack(pool[prevIdx].id, true);
     },
-    [activeTrackId, selectTrack]
+    [activeTrackId, audioTracks, getAudioById, selectTrack]
   );
 
   useEffect(() => {
@@ -339,7 +467,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } else {
       void playTrackElement(track.id);
     }
-  }, [activeTrackId, audioStatus, playTrackElement, recordRecentPlay]);
+  }, [activeTrackId, audioStatus, getAudioById, playTrackElement, recordRecentPlay]);
 
   const seekMusic = useCallback((seconds: number) => {
     const audio = audioRef.current;
@@ -395,11 +523,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [activeAudioItem, recordRecentPlay]);
 
   const downloadAudioTrack = useCallback(async (item: AudioItem): Promise<{ ok: boolean; message: string }> => {
-    if (!item.downloadPermitted || item.availabilityStatus !== 'AVAILABLE' || !item.filePath) {
+    const resolvedDownloadUrl = resolveMediaUrl(item.filePath);
+    if (!item.downloadPermitted || item.availabilityStatus !== 'AVAILABLE' || !resolvedDownloadUrl) {
       return { ok: false, message: 'इस ऑडियो फाइल को डाउनलोड करने की अनुमति नहीं है या फाइल उपलब्ध नहीं है।' };
     }
     try {
-      const response = await fetch(item.filePath);
+      const response = await fetch(resolvedDownloadUrl);
       if (!response.ok) {
         return { ok: false, message: `डाउनलोड विफल (HTTP ${response.status})। फाइल उपलब्ध नहीं है।` };
       }
@@ -469,61 +598,71 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Auth & Profile helpers
-  const loginDemoUser = ({ fullName, email }: { fullName: string; email: string }) => {
-    setState((prev) => ({
-      ...prev,
-      user: {
-        id: 'demo-user-1',
-        fullName: fullName.trim() || 'साधक',
-        email: email.trim(),
-        preferredLanguage: 'hi',
-        selectedRashi: prev.selectedRashi,
-      },
-    }));
-  };
-
-  const logoutDemoUser = () => {
+  const logoutSession = useCallback(async () => {
+    await logoutUser();
     setState((prev) => ({ ...prev, user: null }));
-  };
+    setSyncNotice(null);
+  }, []);
 
-  const updatePreferences = (prefs: {
-    fullName?: string;
-    preferredLanguage?: 'hi' | 'en';
-    selectedRashi?: RashiKey;
-  }) => {
-    setState((prev) => ({
-      ...prev,
-      selectedRashi: prefs.selectedRashi ?? prev.selectedRashi,
-      user: prev.user
-        ? {
-            ...prev.user,
-            fullName: prefs.fullName ?? prev.user.fullName,
-            preferredLanguage: prefs.preferredLanguage ?? prev.user.preferredLanguage,
-            selectedRashi: prefs.selectedRashi ?? prev.user.selectedRashi,
-          }
-        : null,
-    }));
-  };
+  const updatePreferences = useCallback(
+    (prefs: {
+      fullName?: string;
+      preferredLanguage?: 'hi' | 'en';
+      selectedRashi?: RashiKey;
+    }) => {
+      setState((prev) => ({
+        ...prev,
+        selectedRashi: prefs.selectedRashi ?? prev.selectedRashi,
+        user: prev.user
+          ? {
+              ...prev.user,
+              fullName: prefs.fullName ?? prev.user.fullName,
+              preferredLanguage: prefs.preferredLanguage ?? prev.user.preferredLanguage,
+              selectedRashi: prefs.selectedRashi ?? prev.user.selectedRashi,
+            }
+          : null,
+      }));
+      if (state.user) {
+        void syncProfileAndPreferences(state.user.id, state.user.email, prefs).then((res) => {
+          if (!res.ok && res.error) setSyncNotice(`प्राथमिकता सिंक त्रुटि: ${res.error}`);
+          else setSyncNotice(null);
+        });
+      }
+    },
+    [state.user]
+  );
 
-  const setSelectedRashi = (rashi: RashiKey) => {
-    setState((prev) => ({
-      ...prev,
-      selectedRashi: rashi,
-      user: prev.user ? { ...prev.user, selectedRashi: rashi } : null,
-    }));
-  };
+  const setSelectedRashi = useCallback(
+    (rashi: RashiKey) => {
+      setState((prev) => ({
+        ...prev,
+        selectedRashi: rashi,
+        user: prev.user ? { ...prev.user, selectedRashi: rashi } : null,
+      }));
+      if (state.user) {
+        void syncProfileAndPreferences(state.user.id, state.user.email, { selectedRashi: rashi });
+      }
+    },
+    [state.user]
+  );
 
-  const toggleFavorite = (slug: string) => {
-    setState((prev) => {
-      const exists = prev.favoriteSlugs.includes(slug);
-      return {
+  const toggleFavorite = useCallback(
+    (slug: string) => {
+      const exists = state.favoriteSlugs.includes(slug);
+      setState((prev) => ({
         ...prev,
         favoriteSlugs: exists
           ? prev.favoriteSlugs.filter((item) => item !== slug)
           : [...prev.favoriteSlugs, slug],
-      };
-    });
-  };
+      }));
+      if (state.user) {
+        void syncFavouriteMantra(state.user.id, slug, !exists).then((res) => {
+          if (!res.ok && res.error) setSyncNotice(`पसंदीदा मंत्र सिंक त्रुटि: ${res.error}`);
+        });
+      }
+    },
+    [state.favoriteSlugs, state.user]
+  );
 
   const isFavorite = (slug: string) => state.favoriteSlugs.includes(slug);
 
@@ -578,7 +717,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       };
     });
     setWasSessionRestored(false);
-  }, []);
+  }, [getMantraBySlug]);
 
   const setActiveJaapTarget = useCallback((target: number) => {
     const safeTarget = Math.max(1, Math.min(10008, Math.floor(target)));
@@ -606,6 +745,28 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       const { isoDateIst } = getIstDateContext(new Date(nowMs));
       const willComplete = state.activeJaap.count + 1 === state.activeJaap.target;
+      const completedRecord = willComplete
+        ? ({
+            id: `jaap-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+            mantraSlug: state.activeJaap.mantraSlug,
+            mantraTitleHindi,
+            targetCount: state.activeJaap.target,
+            completedCount: state.activeJaap.count + 1,
+            status: 'completed',
+            durationSeconds: Math.max(
+              1,
+              computeTotalElapsed(
+                {
+                  ...state.activeJaap,
+                  lastResumedAtMs: state.activeJaap.lastResumedAtMs ?? nowMs,
+                },
+                nowMs
+              )
+            ),
+            dateIst: isoDateIst,
+            updatedAt: new Date(nowMs).toISOString(),
+          } satisfies JaapSessionRecord)
+        : null;
 
       if (state.vibrationEnabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
@@ -624,19 +785,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const totalDuration = Math.max(1, computeTotalElapsed({ ...prev.activeJaap, lastResumedAtMs }, nowMs));
 
         let updatedHistory = prev.jaapHistory;
-        if (nextCount === prev.activeJaap.target) {
-          const newRecord: JaapSessionRecord = {
-            id: `jaap-${nowMs}`,
-            mantraSlug: prev.activeJaap.mantraSlug,
-            mantraTitleHindi,
-            targetCount: prev.activeJaap.target,
-            completedCount: nextCount,
-            status: 'completed',
-            durationSeconds: totalDuration,
-            dateIst: isoDateIst,
-            updatedAt: new Date(nowMs).toISOString(),
-          };
-          updatedHistory = [newRecord, ...prev.jaapHistory].slice(0, 40);
+        if (completedRecord && nextCount === prev.activeJaap.target) {
+          updatedHistory = [completedRecord, ...prev.jaapHistory].slice(0, 50);
         }
 
         return {
@@ -652,10 +802,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
+
+      if (completedRecord && state.user) {
+        void syncJaapSessionToCloud(state.user.id, completedRecord).then((res) => {
+          setPendingSyncCount(loadPendingJaapQueue().length);
+          if (!res.ok && res.error) {
+            setSyncNotice(`जप सत्र ऑफ़लाइन कतार में सुरक्षित है: ${res.error}`);
+          } else {
+            setSyncNotice(null);
+          }
+        });
+      }
+
       setWasSessionRestored(false);
       return true;
     },
-    [state.activeJaap.count, state.activeJaap.isPaused, state.activeJaap.target, state.vibrationEnabled]
+    [state.activeJaap, state.user, state.vibrationEnabled]
   );
 
   const undoJaap = useCallback(() => {
@@ -739,16 +901,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setWasSessionRestored(false);
   }, []);
 
-  const updateReminderPrefs = useCallback((prefs: Partial<ReminderPreferences>) => {
-    setState((prev) => ({
-      ...prev,
-      reminderPrefs: {
-        ...prev.reminderPrefs,
+  const updateReminderPrefs = useCallback(
+    (prefs: Partial<ReminderPreferences>) => {
+      const nextPrefs: ReminderPreferences = {
+        ...state.reminderPrefs,
         ...prefs,
         updatedAt: getIstDateContext().isoDateIst,
-      },
-    }));
-  }, []);
+      };
+      setState((prev) => ({
+        ...prev,
+        reminderPrefs: nextPrefs,
+      }));
+      if (state.user) {
+        void syncProfileAndPreferences(state.user.id, state.user.email, {
+          dailyPoojaEnabled: nextPrefs.dailyPoojaEnabled,
+          dailyMantraEnabled: nextPrefs.dailyMantraEnabled,
+          preferredTime: nextPrefs.preferredTime,
+        });
+      }
+    },
+    [state.reminderPrefs, state.user]
+  );
 
   const cacheDailyDarshan = useCallback((cache: DailyDarshanCache) => {
     setState((prev) => {
@@ -767,6 +940,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     <AppStateContext.Provider
       value={{
         user: state.user,
+        authLoading,
+        syncNotice,
+        pendingSyncCount,
         selectedRashi: state.selectedRashi,
         favoriteSlugs: state.favoriteSlugs,
         favoriteAudioIds: state.favoriteAudioIds,
@@ -790,8 +966,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         isFullPlayerOpen,
         reminderPrefs: state.reminderPrefs,
         dailyDarshanCache: state.dailyDarshanCache,
-        loginDemoUser,
-        logoutDemoUser,
+        logoutSession,
+        syncPendingNow,
         updatePreferences,
         setSelectedRashi,
         toggleFavorite,

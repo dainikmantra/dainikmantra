@@ -1,15 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, BookMarked, CheckCircle, Search, Sparkles } from 'lucide-react';
 import {
-  DEITIES,
   MANTRA_CATEGORIES,
-  VERIFIED_MANTRAS,
+  type Mantra,
   type MantraCategoryKey,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
+import { useDevotionalContent } from '../context/ContentContext';
+import { fetchMantrasPaginated } from '../services/contentService';
+import { isSupabaseConfigured } from '../lib/supabase';
+
+const MANTRAS_PAGE_SIZE = 8;
 
 export function MantraLibraryPage() {
+  const { deities, mantras, deityUuidBySlug, dataSource } = useDevotionalContent();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = (searchParams.get('category') as MantraCategoryKey | 'all') || 'all';
   const initialDeity = searchParams.get('deity') || 'all';
@@ -17,9 +22,16 @@ export function MantraLibraryPage() {
   const [selectedCategory, setSelectedCategory] = useState<MantraCategoryKey | 'all'>(initialCategory);
   const [selectedDeity, setSelectedDeity] = useState<string>(initialDeity);
   const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagedResult, setPagedResult] = useState<{ items: Mantra[]; totalCount: number; loading: boolean }>({
+    items: [],
+    totalCount: 0,
+    loading: false,
+  });
 
   const handleCategoryChange = (cat: MantraCategoryKey | 'all') => {
     setSelectedCategory(cat);
+    setPage(1);
     if (cat === 'all') {
       searchParams.delete('category');
     } else {
@@ -30,6 +42,7 @@ export function MantraLibraryPage() {
 
   const handleDeityChange = (deityId: string) => {
     setSelectedDeity(deityId);
+    setPage(1);
     if (deityId === 'all') {
       searchParams.delete('deity');
     } else {
@@ -40,7 +53,7 @@ export function MantraLibraryPage() {
 
   const filteredMantras = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return VERIFIED_MANTRAS.filter((mantra) => {
+    return mantras.filter((mantra) => {
       if (mantra.publicationStatus !== 'PUBLISHED') return false;
       const matchesCat = selectedCategory === 'all' || mantra.categoryKey === selectedCategory;
       const matchesDeity = selectedDeity === 'all' || mantra.deityId === selectedDeity;
@@ -56,9 +69,44 @@ export function MantraLibraryPage() {
         mantra.sourceReference.toLowerCase().includes(q)
       );
     });
-  }, [query, selectedCategory, selectedDeity]);
+  }, [mantras, query, selectedCategory, selectedDeity]);
 
-  const verifiedCount = VERIFIED_MANTRAS.filter((m) => m.verificationStatus === 'VERIFIED').length;
+  useEffect(() => {
+    if (!isSupabaseConfigured || dataSource !== 'supabase') return;
+    let active = true;
+    const deitySlug =
+      selectedDeity !== 'all' ? selectedDeity.replace(/^deity-/, '') : undefined;
+    const deityUuid = deitySlug ? deityUuidBySlug[deitySlug] : undefined;
+
+    setPagedResult((prev) => ({ ...prev, loading: true }));
+    void fetchMantrasPaginated({
+      page,
+      pageSize: MANTRAS_PAGE_SIZE,
+      category: selectedCategory,
+      deityUuid,
+      search: query,
+    }).then((res) => {
+      if (!active) return;
+      if (!res.errorMessage && res.source === 'supabase') {
+        setPagedResult({ items: res.items, totalCount: res.totalCount, loading: false });
+      } else {
+        setPagedResult((prev) => ({ ...prev, loading: false }));
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [dataSource, deityUuidBySlug, page, query, selectedCategory, selectedDeity]);
+
+  const useCloudPaging = isSupabaseConfigured && dataSource === 'supabase' && pagedResult.totalCount > 0;
+  const visibleMantras = useCloudPaging
+    ? pagedResult.items
+    : filteredMantras.slice((page - 1) * MANTRAS_PAGE_SIZE, page * MANTRAS_PAGE_SIZE);
+  const totalCount = useCloudPaging ? pagedResult.totalCount : filteredMantras.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / MANTRAS_PAGE_SIZE));
+
+  const verifiedCount = mantras.filter((m) => m.verificationStatus === 'VERIFIED').length;
 
   return (
     <div className="page-section">
@@ -66,7 +114,7 @@ export function MantraLibraryPage() {
         <div className="section-header">
           <div>
             <span className="badge badge-verified">
-              <CheckCircle size={14} /> {VERIFIED_MANTRAS.length} मंत्र ({verifiedCount} VERIFIED)
+              <CheckCircle size={14} /> {mantras.length} मंत्र ({verifiedCount} VERIFIED)
             </span>
             <h1 className="section-title" style={{ marginTop: 10 }}>
               संस्कृत मंत्र संग्रह (Mantra Library)
@@ -97,7 +145,10 @@ export function MantraLibraryPage() {
                 style={{ paddingLeft: 44 }}
                 placeholder="मंत्र, देवता, स्रोत या संस्कृत/हिंदी शब्द खोजें..."
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 aria-label="Search Sanskrit mantras"
               />
             </div>
@@ -110,7 +161,7 @@ export function MantraLibraryPage() {
                 aria-label="Filter mantras by deity"
               >
                 <option value="all">सभी देवी-देवता (All Deities)</option>
-                {DEITIES.map((d) => (
+                {deities.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.nameHindi} ({d.nameEnglish})
                   </option>
@@ -125,7 +176,7 @@ export function MantraLibraryPage() {
               onClick={() => handleCategoryChange('all')}
               className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-secondary' : 'btn-soft'}`}
             >
-              सभी श्रेणियाँ ({VERIFIED_MANTRAS.length})
+              सभी श्रेणियाँ ({mantras.length})
             </button>
             {MANTRA_CATEGORIES.map((cat) => (
               <button
@@ -141,7 +192,11 @@ export function MantraLibraryPage() {
         </div>
 
         {/* Results */}
-        {filteredMantras.length === 0 ? (
+        {pagedResult.loading && visibleMantras.length === 0 ? (
+          <div className="card" style={{ textAlign: 'center', padding: 40 }}>
+            <p className="font-hindi" style={{ margin: 0 }}>मंत्र लोड हो रहे हैं...</p>
+          </div>
+        ) : visibleMantras.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: 40 }}>
             <p className="font-hindi" style={{ fontSize: '1.08rem', margin: '0 0 14px' }}>
               आपके चयन या खोज के अनुसार कोई मंत्र नहीं मिला।
@@ -159,8 +214,9 @@ export function MantraLibraryPage() {
             </button>
           </div>
         ) : (
-          <div className="grid-2" style={{ gap: 24 }}>
-            {filteredMantras.map((mantra) => {
+          <>
+            <div className="grid-2" style={{ gap: 24 }}>
+              {visibleMantras.map((mantra) => {
               const isVerified = mantra.verificationStatus === 'VERIFIED';
               return (
                 <article
@@ -251,7 +307,40 @@ export function MantraLibraryPage() {
                 </article>
               );
             })}
-          </div>
+            </div>
+
+            {totalPages > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  gap: 14,
+                  marginTop: 28,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  पिछला पृष्ठ
+                </button>
+                <span className="font-hindi" style={{ fontSize: '0.92rem', color: 'var(--color-text-muted)' }}>
+                  पृष्ठ {page} / {totalPages} (कुल {totalCount} मंत्र)
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  अगला पृष्ठ
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

@@ -9,18 +9,14 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import {
-  getDeityById,
-  getMantraBySlug,
-  getPoojaGuideByDeityId,
-  VERIFIED_MANTRAS,
-} from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
 import { useAppState } from '../context/AppStateContext';
+import { useDevotionalContent } from '../context/ContentContext';
 
 export function MantraDetailsPage() {
   const { slug } = useParams<{ slug: string }>();
-  const mantra = (slug ? getMantraBySlug(slug) : undefined) ?? VERIFIED_MANTRAS[0];
+  const { mantras, getMantraBySlug, getDeityById, getPoojaGuideByDeityId } = useDevotionalContent();
+  const mantra = (slug ? getMantraBySlug(slug) : undefined) ?? mantras[0];
   const deity = getDeityById(mantra.deityId);
   const relatedPooja = getPoojaGuideByDeityId(mantra.deityId);
   const { isFavorite, toggleFavorite } = useAppState();

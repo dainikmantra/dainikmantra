@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
   getDeityImageMeta,
+  resolveMediaUrl,
   selectDailyDeityImage,
   type DeityThemeKey,
 } from '@dainikmantra/shared';
+import { useDevotionalContent } from '../context/ContentContext';
 import { DeityEmblem } from './DevotionalArt';
 
 interface DeityPortraitProps {
@@ -29,15 +31,17 @@ export function DeityPortrait({
   priority = false,
   showDisclosure = false,
 }: DeityPortraitProps) {
+  const { darshanImages } = useDevotionalContent();
   const resolvedDeityId = deityId ?? `deity-${theme}`;
-  const darshan = selectDailyDeityImage(resolvedDeityId);
+  const darshan = selectDailyDeityImage(resolvedDeityId, { collection: darshanImages });
   const summaryMeta = getDeityImageMeta(theme);
 
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
 
   const activeImage = darshan.image;
-  const hasImage = Boolean(activeImage?.storagePath) && !errored;
+  const resolvedImageUrl = resolveMediaUrl(activeImage?.storagePath);
+  const hasImage = Boolean(resolvedImageUrl) && !errored;
   const maxWidth = VARIANT_WIDTH[variant];
 
   return (
@@ -64,7 +68,7 @@ export function DeityPortrait({
               />
             )}
             <img
-              src={activeImage.storagePath}
+              src={resolvedImageUrl}
               alt={activeImage.altHindi}
               title={activeImage.titleHindi}
               width={activeImage.width}

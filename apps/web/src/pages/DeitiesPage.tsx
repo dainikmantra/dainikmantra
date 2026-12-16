@@ -1,17 +1,19 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle, AlertCircle, Sparkles } from 'lucide-react';
 import {
-  DEITIES,
   FESTIVAL_GUIDES,
   getIstDateContext,
   getUpcomingDarshanSchedule,
-  getWeekdaysForDeity,
+  WEEKDAYS,
+  type WeekdayInfo,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
+import { useDevotionalContent } from '../context/ContentContext';
 
 export function DeitiesPage() {
+  const { deities, weekdayRelations, darshanImages, isLoading } = useDevotionalContent();
   const ist = getIstDateContext();
-  const sampleSchedule = getUpcomingDarshanSchedule('deity-shiva', 7);
+  const sampleSchedule = getUpcomingDarshanSchedule('deity-shiva', 7, { collection: darshanImages });
   return (
     <div className="page-section">
       <div className="container">
@@ -30,9 +32,21 @@ export function DeitiesPage() {
           </Link>
         </div>
 
+        {isLoading && (
+          <p className="font-hindi" style={{ color: 'var(--color-text-muted)', marginBottom: 14 }}>
+            देवी-देवता जानकारी लोड हो रही है...
+          </p>
+        )}
+
         <div className="grid-3" style={{ marginBottom: 40 }}>
-          {DEITIES.map((deity) => {
-            const weekdayLinks = getWeekdaysForDeity(deity.id);
+          {deities.map((deity) => {
+            const weekdayLinks = weekdayRelations
+              .filter((r) => r.deityId === deity.id && r.publicationStatus === 'PUBLISHED')
+              .map((relation) => ({
+                relation,
+                weekday: WEEKDAYS.find((w) => w.key === relation.weekdayKey),
+              }))
+              .filter((x): x is { relation: typeof x.relation; weekday: WeekdayInfo } => Boolean(x.weekday));
             return (
               <article
                 key={deity.id}
@@ -124,7 +138,7 @@ export function DeitiesPage() {
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 'auto', paddingTop: 4 }}>
                 {fest.associatedDeityIds.map((id) => {
-                  const deity = DEITIES.find((d) => d.id === id);
+                  const deity = deities.find((d) => d.id === id);
                   if (!deity) return null;
                   return (
                     <Link key={id} to={`/deities/${deity.slug}`} className="btn btn-soft btn-sm">

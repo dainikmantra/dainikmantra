@@ -275,3 +275,58 @@ test('Bhakti Audio Library has all 8 categories, 10 God-wise Aarti entries, and 
   assert.equal(searchAudioLibrary('तानपुरा').length, 1);
   assert.equal(searchAudioLibrary('ॐ', 'meditation').length, 1);
 });
+
+test('Shared mediaUrl resolver works across Web local assets, Supabase Storage URIs, and Expo mobile origins', async () => {
+  const {
+    resolveMediaUrl,
+    buildSupabasePublicStorageUrl,
+    mapAssetPathToStorageObject,
+  } = await import('../.test-dist/utils/mediaUrl.js');
+
+  assert.equal(
+    buildSupabasePublicStorageUrl('https://hgiddmhaiplombjfodzz.supabase.co/', 'darshan-images', '/shiva/shiva-portrait-01.webp'),
+    'https://hgiddmhaiplombjfodzz.supabase.co/storage/v1/object/public/darshan-images/shiva/shiva-portrait-01.webp'
+  );
+
+  assert.deepEqual(
+    mapAssetPathToStorageObject('/assets/audio/temple/temple-bell-ambience.wav'),
+    { bucket: 'meditation-audio', objectPath: 'temple/temple-bell-ambience.wav' }
+  );
+
+  // Web default preserves /assets/...
+  assert.equal(
+    resolveMediaUrl('/assets/images/deities/shiva/shiva-portrait-01.webp'),
+    '/assets/images/deities/shiva/shiva-portrait-01.webp'
+  );
+
+  // Expo mobile using web host origin
+  assert.equal(
+    resolveMediaUrl('/assets/audio/meditation/tanpura-meditation.wav', {
+      webOriginUrl: 'https://dainikmantra.in/',
+    }),
+    'https://dainikmantra.in/assets/audio/meditation/tanpura-meditation.wav'
+  );
+
+  // Supabase Storage URI
+  assert.equal(
+    resolveMediaUrl('storage://darshan-images/shiva/shiva-portrait-01.webp', {
+      supabaseUrl: 'https://hgiddmhaiplombjfodzz.supabase.co',
+    }),
+    'https://hgiddmhaiplombjfodzz.supabase.co/storage/v1/object/public/darshan-images/shiva/shiva-portrait-01.webp'
+  );
+
+  // When Supabase Storage toggle is enabled for /assets/...
+  assert.equal(
+    resolveMediaUrl('/assets/images/deities/shiva/shiva-portrait-01.webp', {
+      supabaseUrl: 'https://hgiddmhaiplombjfodzz.supabase.co',
+      useSupabaseStorageForAssets: true,
+    }),
+    'https://hgiddmhaiplombjfodzz.supabase.co/storage/v1/object/public/darshan-images/shiva/shiva-portrait-01.webp'
+  );
+
+  // Full HTTPS passes through untouched
+  assert.equal(
+    resolveMediaUrl('https://cdn.example.com/aarti.mp3'),
+    'https://cdn.example.com/aarti.mp3'
+  );
+});

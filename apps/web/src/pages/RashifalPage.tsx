@@ -16,16 +16,21 @@ import {
   getIstDateContext,
   RASHIFAL_DISCLAIMER_HINDI,
   RASHIFAL_LIST,
+  type DailyHoroscopeRecord,
   type RashiKey,
 } from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
+import { fetchRashifalByDateIst } from '../services/contentService';
 
 export function RashifalPage() {
   const { sign } = useParams<{ sign?: string }>();
   const { selectedRashi, setSelectedRashi } = useAppState();
   const ist = getIstDateContext();
-  const store = useMemo(() => buildDemoHoroscopeStore(), []);
+  const fallbackStore = useMemo(() => buildDemoHoroscopeStore(), []);
   const [selectedDateIst, setSelectedDateIst] = useState<string>(ist.isoDateIst);
+  const [cloudRecord, setCloudRecord] = useState<DailyHoroscopeRecord | null>(null);
+  const [availableDates, setAvailableDates] = useState<string[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     if (sign && RASHIFAL_LIST.some((r) => r.key === sign)) {
@@ -33,8 +38,41 @@ export function RashifalPage() {
     }
   }, [sign, setSelectedRashi]);
 
-  const result = getHoroscopeSignForDateIst(selectedDateIst, selectedRashi, store);
-  const { prevDateIst, nextDateIst } = getAdjacentHoroscopeDates(selectedDateIst, store);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    void fetchRashifalByDateIst(selectedDateIst).then((res) => {
+      if (!active) return;
+      if (res.source === 'supabase') {
+        setCloudRecord(res.record);
+        setAvailableDates(res.availableDates);
+      } else {
+        setCloudRecord(null);
+        setAvailableDates([]);
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedDateIst]);
+
+  const effectiveStore = useMemo(() => {
+    if (cloudRecord) {
+      return { ...fallbackStore, [cloudRecord.dateIst]: cloudRecord };
+    }
+    return fallbackStore;
+  }, [cloudRecord, fallbackStore]);
+
+  const result = getHoroscopeSignForDateIst(selectedDateIst, selectedRashi, effectiveStore);
+  const adjacentFallback = getAdjacentHoroscopeDates(selectedDateIst, effectiveStore);
+  const idx = availableDates.indexOf(selectedDateIst);
+  const prevDateIst =
+    availableDates.length > 0 && idx > 0 ? availableDates[idx - 1] : adjacentFallback.prevDateIst;
+  const nextDateIst =
+    availableDates.length > 0 && idx >= 0 && idx < availableDates.length - 1
+      ? availableDates[idx + 1]
+      : adjacentFallback.nextDateIst;
 
   return (
     <div className="page-section">
@@ -160,7 +198,11 @@ export function RashifalPage() {
         </div>
 
         {/* Selected Rashi Card or Honest Empty State for unavailable dates */}
-        {!result ? (
+        {loading && !result ? (
+          <div className="card" style={{ textAlign: 'center', padding: 36, marginBottom: 20 }}>
+            <p className="font-hindi" style={{ margin: 0 }}>राशिफल लोड हो रहा है...</p>
+          </div>
+        ) : !result ? (
           <div className="card" style={{ textAlign: 'center', padding: 36, marginBottom: 20 }}>
             <h2 style={{ margin: '0 0 8px', color: 'var(--color-secondary)' }}>
               {selectedDateIst} (IST) के लिए राशिफल उपलब्ध नहीं है

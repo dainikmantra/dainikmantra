@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppStateProvider } from './context/AppStateContext';
+import { ContentProvider } from './context/ContentContext';
 import { AuthPage } from './pages/AuthPage';
 import { DeitiesPage } from './pages/DeitiesPage';
 import { DeityDetailsPage } from './pages/DeityDetailsPage';
@@ -13,37 +15,48 @@ import { MusicPage } from './pages/MusicPage';
 import { PoojaPage } from './pages/PoojaPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RashifalPage } from './pages/RashifalPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 
 export function App() {
   return (
-    <AppStateProvider>
-      <BrowserRouter>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/pooja" element={<PoojaPage />} />
-            <Route path="/pooja/:dayKey" element={<PoojaPage />} />
-            <Route path="/pooja/:dayKey/:deitySlug" element={<PoojaPage />} />
-            <Route path="/deities" element={<DeitiesPage />} />
-            <Route path="/deities/:slug" element={<DeityDetailsPage />} />
-            <Route path="/mantras" element={<MantraLibraryPage />} />
-            <Route path="/mantras/:slug" element={<MantraDetailsPage />} />
-            <Route path="/jaap" element={<JaapCounterPage />} />
-            <Route path="/jaap/:mantraSlug" element={<JaapCounterPage />} />
-            <Route path="/rashifal" element={<RashifalPage />} />
-            <Route path="/rashifal/:sign" element={<RashifalPage />} />
-            <Route path="/music" element={<MusicPage />} />
-            <Route path="/auth" element={<AuthPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/about" element={<InfoPage page="about" />} />
-            <Route path="/contact" element={<InfoPage page="contact" />} />
-            <Route path="/privacy" element={<InfoPage page="privacy" />} />
-            <Route path="/terms" element={<InfoPage page="terms" />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Layout>
-      </BrowserRouter>
-    </AppStateProvider>
+    <ContentProvider>
+      <AppStateProvider>
+        <BrowserRouter>
+          <Layout>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/pooja" element={<PoojaPage />} />
+              <Route path="/pooja/:dayKey" element={<PoojaPage />} />
+              <Route path="/pooja/:dayKey/:deitySlug" element={<PoojaPage />} />
+              <Route path="/deities" element={<DeitiesPage />} />
+              <Route path="/deities/:slug" element={<DeityDetailsPage />} />
+              <Route path="/mantras" element={<MantraLibraryPage />} />
+              <Route path="/mantras/:slug" element={<MantraDetailsPage />} />
+              <Route path="/jaap" element={<JaapCounterPage />} />
+              <Route path="/jaap/:mantraSlug" element={<JaapCounterPage />} />
+              <Route path="/rashifal" element={<RashifalPage />} />
+              <Route path="/rashifal/:sign" element={<RashifalPage />} />
+              <Route path="/music" element={<MusicPage />} />
+              <Route path="/auth" element={<AuthPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedRoute>
+                    <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/about" element={<InfoPage page="about" />} />
+              <Route path="/contact" element={<InfoPage page="contact" />} />
+              <Route path="/privacy" element={<InfoPage page="privacy" />} />
+              <Route path="/terms" element={<InfoPage page="terms" />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Layout>
+        </BrowserRouter>
+      </AppStateProvider>
+    </ContentProvider>
   );
 }
 

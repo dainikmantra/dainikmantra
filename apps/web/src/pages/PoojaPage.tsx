@@ -10,21 +10,25 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
-  getDeitiesForWeekday,
-  getDeityBySlug,
   getIstDateContext,
-  getMantraBySlug,
-  getPoojaGuideByDeityId,
   getWeekdayInfo,
   POOJA_TRADITION_DISCLAIMER_HINDI,
   WEEKDAYS,
   type WeekdayKey,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
+import { useDevotionalContent } from '../context/ContentContext';
 
 const VALID_DAYS = new Set<WeekdayKey>(WEEKDAYS.map((w) => w.key));
 
 export function PoojaPage() {
+  const {
+    getDeitiesForWeekday,
+    getDeityBySlug,
+    getMantraBySlug,
+    getPoojaGuideByDeityId,
+  } = useDevotionalContent();
+
   const { dayKey, deitySlug } = useParams<{ dayKey?: string; deitySlug?: string }>();
   const navigate = useNavigate();
   const ist = getIstDateContext();
@@ -50,7 +54,7 @@ export function PoojaPage() {
     } else if (!options.some((o) => o.deity.slug === selectedDeitySlug)) {
       setSelectedDeitySlug(options[0]?.deity.slug ?? 'shiva');
     }
-  }, [selectedDay, deitySlug, selectedDeitySlug]);
+  }, [selectedDay, deitySlug, selectedDeitySlug, getDeitiesForWeekday]);
 
   const weekdayInfo = getWeekdayInfo(selectedDay);
   const activeDeity =

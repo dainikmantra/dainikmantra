@@ -14,45 +14,56 @@ import {
 } from 'lucide-react';
 import {
   getActiveFestivalForIstDate,
-  getDeitiesForWeekday,
-  getDeityById,
   getIstDateContext,
-  getMantrasByDeityId,
-  getPoojaGuideByDeityId,
   getRashiByKey,
   HOME_MANTRA_CATEGORY_KEYS,
   MANTRA_CATEGORIES,
   RASHIFAL_LIST,
+  resolveMediaUrl,
   selectDailyDeityImage,
-  VERIFIED_MANTRAS,
   WEEKDAYS,
 } from '@dainikmantra/shared';
 import { CircularProgress } from '../components/CircularProgress';
 import { DeityPortrait } from '../components/DeityPortrait';
 import { HeroDevotionalVisual } from '../components/DevotionalArt';
 import { useAppState } from '../context/AppStateContext';
+import { useDevotionalContent } from '../context/ContentContext';
 
 export function HomePage() {
+  const {
+    mantras,
+    darshanImages,
+    getDeitiesForWeekday,
+    getDeityById,
+    getPoojaGuideByDeityId,
+  } = useDevotionalContent();
+
   const ist = getIstDateContext();
   const todayDeities = getDeitiesForWeekday(ist.weekdayKey);
   const activeFestival = getActiveFestivalForIstDate(ist.isoDateIst);
   const festivalDeity = activeFestival ? getDeityById(activeFestival.featuredDeityId) : undefined;
   const primaryTodayDeity = festivalDeity ?? todayDeities[0]?.deity;
   const primaryGuide = primaryTodayDeity ? getPoojaGuideByDeityId(primaryTodayDeity.id) : undefined;
-  const todayDeityMantras = primaryTodayDeity ? getMantrasByDeityId(primaryTodayDeity.id) : [];
+  const todayDeityMantras = primaryTodayDeity
+    ? mantras.filter((m) => m.deityId === primaryTodayDeity.id && m.publicationStatus === 'PUBLISHED')
+    : [];
   const todayMantra =
     todayDeityMantras.find((m) => m.verificationStatus === 'VERIFIED') ??
     todayDeityMantras[0] ??
-    VERIFIED_MANTRAS[0];
+    mantras[0];
 
   const todayDarshan = primaryTodayDeity
-    ? selectDailyDeityImage(primaryTodayDeity.id, { isoDateIstOverride: ist.isoDateIst })
+    ? selectDailyDeityImage(primaryTodayDeity.id, {
+        isoDateIstOverride: ist.isoDateIst,
+        collection: darshanImages,
+      })
     : null;
 
   useEffect(() => {
-    if (todayDarshan?.image?.storagePath) {
+    const preloadUrl = resolveMediaUrl(todayDarshan?.image?.storagePath);
+    if (preloadUrl) {
       const preloadImg = new window.Image();
-      preloadImg.src = todayDarshan.image.storagePath;
+      preloadImg.src = preloadUrl;
     }
   }, [todayDarshan?.image?.storagePath]);
 

@@ -10,9 +10,10 @@ import {
   Smartphone,
   Undo2,
 } from 'lucide-react';
-import { BRAND, getMantraBySlug, VERIFIED_MANTRAS } from '@dainikmantra/shared';
+import { BRAND } from '@dainikmantra/shared';
 import { CircularProgress } from '../components/CircularProgress';
 import { useAppState } from '../context/AppStateContext';
+import { useDevotionalContent } from '../context/ContentContext';
 
 function formatDuration(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -22,7 +23,11 @@ function formatDuration(totalSeconds: number): string {
 
 export function JaapCounterPage() {
   const { mantraSlug } = useParams<{ mantraSlug?: string }>();
+  const { mantras, getMantraBySlug } = useDevotionalContent();
   const {
+    user,
+    syncNotice,
+    pendingSyncCount,
     activeJaap,
     jaapHistory,
     wasSessionRestored,
@@ -51,7 +56,7 @@ export function JaapCounterPage() {
         setActiveJaapMantra(found.slug, found.suggestedCount);
       }
     }
-  }, [mantraSlug, setActiveJaapMantra]);
+  }, [mantraSlug, getMantraBySlug, setActiveJaapMantra]);
 
   // Live timer update while chanting is active
   useEffect(() => {
@@ -73,7 +78,7 @@ export function JaapCounterPage() {
   }, [activeJaap.elapsedSeconds, activeJaap.isCompleted, activeJaap.isPaused, activeJaap.lastResumedAtMs]);
 
   const currentMantra =
-    getMantraBySlug(activeJaap.mantraSlug) ?? VERIFIED_MANTRAS[0];
+    getMantraBySlug(activeJaap.mantraSlug) ?? mantras[0];
 
   const isTargetReached = activeJaap.count >= activeJaap.target;
   const vibrationSupported =
@@ -96,13 +101,21 @@ export function JaapCounterPage() {
       <div className="container" style={{ maxWidth: 960 }}>
         <div className="section-header">
           <div>
-            <span className="badge">इंटरैक्टिव मंत्र जप साधना • स्थानीय सत्र सहेजा जाता है</span>
+            <span className="badge">
+              इंटरैक्टिव मंत्र जप साधना • {user ? 'क्लाउड व स्थानीय सिंक सक्रिय' : 'अतिथि स्थानीय सत्र'}
+              {pendingSyncCount > 0 ? ` • ${pendingSyncCount} ऑफ़लाइन कतार` : ''}
+            </span>
             <h1 className="section-title" style={{ marginTop: 10 }}>
               मंत्र जप काउंटर (Jaap Counter)
             </h1>
             <p className="section-subtitle">
               मंत्र चुनें, जप लक्ष्य तय करें और एकाग्र मन से जप गणना करें
             </p>
+            {syncNotice && (
+              <div className="notice-box font-hindi" style={{ marginTop: 10, padding: '8px 12px' }}>
+                {syncNotice}
+              </div>
+            )}
           </div>
           <Link to={`/mantras/${currentMantra.slug}`} className="btn btn-soft btn-sm">
             मंत्र विवरण देखें
@@ -155,7 +168,7 @@ export function JaapCounterPage() {
             }}
             style={{ marginBottom: 18 }}
           >
-            {VERIFIED_MANTRAS.map((m) => (
+            {mantras.map((m) => (
               <option key={m.id} value={m.slug}>
                 {m.titleHindi} ({m.deityHindi})
               </option>
