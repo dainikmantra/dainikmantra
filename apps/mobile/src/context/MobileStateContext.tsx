@@ -1,0 +1,925 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import NetInfo from '@react-native-community/netinfo';
+import {
+  getIstDateContext,
+  type AudioItem,
+  type DemoUser,
+  type JaapSessionRecord,
+  type MusicRepeatMode,
+  type RashiKey,
+  type RecentAudioPlay,
+  type ReminderPreferences,
+  type UserPlaylist,
+} from '@dainikmantra/shared';
+import { useDevotionalContent } from './ContentContext';
+import { resolveMobileAudioSource } from '../lib/mediaAssets';
+import {
+  getCurrentSession,
+  logoutUser,
+  subscribeAuthStateChange,
+} from '../services/authService';
+import { downloadAndSaveMobileAudio } from '../services/audioDownloadService';
+import { syncDailyReminderSchedules } from '../services/notificationService';
+import {
+  DEFAULT_MOBILE_STATE,
+  loadMobileState,
+  loadPendingJaapQueue,
+  saveMobileState,
+  type ActiveJaapState,
+  type MobilePersistedState,
+} from '../services/offlineCache';
+import {
+  fetchCloudUserState,
+  flushPendingJaapSessions,
+  syncFavouriteMantra,
+  syncJaapSessionToCloud,
+  syncProfileAndPreferences,
+} from '../services/userSyncService';
+
+export type AudioPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'unavailable' | 'error';
+
+interface MobileStateContextValue {
+  user: DemoUser | null;
+  authLoading: boolean;
+  isOffline: boolean;
+  syncNotice: string | null;
+  pendingSyncCount: number;
+  selectedRashi: RashiKey;
+  favoriteSlugs: string[];
+  favoriteAudioIds: string[];
+  recentAudioPlays: RecentAudioPlay[];
+  userPlaylists: UserPlaylist[];
+  jaapHistory: JaapSessionRecord[];
+  activeJaap: ActiveJaapState;
+  wasSessionRestored: boolean;
+  vibrationEnabled: boolean;
+  activeTrackId: string;
+  activeAudioItem: AudioItem | undefined;
+  audioStatus: AudioPlaybackStatus;
+  audioError: string | null;
+  audioCurrentTime: number;
+  audioDuration: number;
+  musicVolume: number;
+  repeatMode: MusicRepeatMode;
+  shuffleOn: boolean;
+  playbackRate: number;
+  isFullPlayerOpen: boolean;
+  reminderPrefs: ReminderPreferences;
+  logoutSession: () => Promise<void>;
+  syncPendingNow: () => Promise<void>;
+  refreshUserFromCloud: () => Promise<void>;
+  updatePreferences: (prefs: {
+    fullName?: string;
+    preferredLanguage?: 'hi' | 'en';
+    selectedRashi?: RashiKey;
+  }) => void;
+  setSelectedRashi: (rashi: RashiKey) => void;
+  toggleFavorite: (slug: string) => void;
+  isFavorite: (slug: string) => boolean;
+  toggleFavoriteAudio: (audioId: string) => void;
+  isFavoriteAudio: (audioId: string) => boolean;
+  createPlaylist: (name: string) => void;
+  addAudioToPlaylist: (playlistId: string, audioId: string) => void;
+  removeAudioFromPlaylist: (playlistId: string, audioId: string) => void;
+  setActiveJaapMantra: (slug: string, suggestedTarget?: number) => void;
+  setActiveJaapTarget: (target: number) => void;
+  incrementJaap: (mantraTitleHindi: string) => boolean;
+  undoJaap: () => void;
+  resetJaap: () => void;
+  pauseJaap: () => void;
+  resumeJaap: () => void;
+  startFreshJaapRound: () => void;
+  toggleVibration: () => void;
+  dismissRestoredNotice: () => void;
+  selectTrack: (trackId: string, autoPlay?: boolean, resumeSeconds?: number) => void;
+  toggleMusicPlay: () => void;
+  playNextTrack: (playlistAudioIds?: string[]) => void;
+  playPrevTrack: (playlistAudioIds?: string[]) => void;
+  seekMusic: (seconds: number) => void;
+  setMusicVolume: (vol: number) => void;
+  cycleRepeatMode: () => void;
+  toggleShuffle: () => void;
+  setPlaybackRate: (rate: number) => void;
+  openFullPlayer: () => void;
+  closeFullPlayer: () => void;
+  stopMusic: () => void;
+  downloadAudioTrack: (item: AudioItem) => Promise<{ ok: boolean; message: string }>;
+  updateReminderPrefs: (prefs: Partial<ReminderPreferences>) => Promise<string | null>;
+}
+
+const MobileStateContext = createContext<MobileStateContextValue | null>(null);
+const DEBOUNCE_MS = 160;
+
+export function MobileStateProvider({ children }: { children: React.ReactNode }) {
+  const { audioTracks, getAudioById, getMantraBySlug } = useDevotionalContent();
+  const [state, setState] = useState<MobilePersistedState>(DEFAULT_MOBILE_STATE);
+  const [hydratedStorage, setHydratedStorage] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [isOffline, setIsOffline] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [wasSessionRestored, setWasSessionRestored] = useState(false);
+
+  const [audioStatusOverride, setAudioStatusOverride] = useState<AudioPlaybackStatus | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [isFullPlayerOpen, setIsFullPlayerOpen] = useState(false);
+  const lastTapAtRef = useRef<number>(0);
+  const handledFinishRef = useRef<boolean>(false);
+
+  // Load persisted mobile AsyncStorage state on launch
+  useEffect(() => {
+    let active = true;
+    void loadMobileState().then(async (loaded) => {
+      if (!active) return;
+      const queue = await loadPendingJaapQueue();
+      setState(loaded);
+      setPendingSyncCount(queue.length);
+      setWasSessionRestored(loaded.activeJaap.count > 0 && !loaded.activeJaap.isCompleted);
+      setHydratedStorage(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedStorage) return;
+    void saveMobileState(state);
+  }, [hydratedStorage, state]);
+
+  // Configure background playback & exclusive audio focus on Android/iOS
+  useEffect(() => {
+    void setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: true,
+      interruptionMode: 'doNotMix',
+      allowsRecording: false,
+      shouldRouteThroughEarpiece: false,
+    }).catch(() => {
+      // Ignore audio mode error on unsupported environments (e.g. web preview)
+    });
+  }, []);
+
+  const activeTrackId = state.musicPrefs.activeTrackId;
+  const activeAudioItem = getAudioById(activeTrackId) ?? audioTracks[0];
+  const initialSource = resolveMobileAudioSource(activeAudioItem?.filePath);
+  const player = useAudioPlayer(initialSource, { updateInterval: 400, keepAudioSessionActive: true });
+  const playerStatus = useAudioPlayerStatus(player);
+
+  useEffect(() => {
+    player.volume = state.musicPrefs.volume;
+  }, [player, state.musicPrefs.volume]);
+
+  useEffect(() => {
+    try {
+      player.setPlaybackRate(state.musicPrefs.playbackRate);
+    } catch {
+      // Ignore transient playback rate changes while unloaded
+    }
+  }, [player, state.musicPrefs.playbackRate]);
+
+  const recordRecentPlay = useCallback((audioId: string, positionSeconds: number) => {
+    const nowIso = new Date().toISOString();
+    setState((prev) => {
+      const filtered = prev.recentAudioPlays.filter((r) => r.audioId !== audioId);
+      const updated: RecentAudioPlay[] = [
+        { audioId, lastPositionSeconds: Math.max(0, Math.floor(positionSeconds)), playedAt: nowIso },
+        ...filtered,
+      ].slice(0, 15);
+      return { ...prev, recentAudioPlays: updated };
+    });
+  }, []);
+
+  const selectTrack = useCallback(
+    (trackId: string, autoPlay = true, resumeSeconds?: number) => {
+      const track = getAudioById(trackId);
+      const source = resolveMobileAudioSource(track?.filePath);
+      if (!track || !source || track.availabilityStatus !== 'AVAILABLE') {
+        player.pause();
+        setAudioStatusOverride('unavailable');
+        setAudioError('ऑडियो जल्द उपलब्ध होगा।');
+        return;
+      }
+
+      setAudioStatusOverride('loading');
+      setAudioError(null);
+      handledFinishRef.current = false;
+
+      setState((prev) => ({
+        ...prev,
+        musicPrefs: { ...prev.musicPrefs, activeTrackId: trackId },
+      }));
+
+      try {
+        player.pause();
+        player.replace(source);
+        player.volume = state.musicPrefs.volume;
+        player.setActiveForLockScreen(true, {
+          title: track.titleHindi,
+          artist: track.deityNameHindi,
+          albumTitle: 'DainikMantra Bhakti',
+        });
+
+        if (typeof resumeSeconds === 'number' && resumeSeconds > 0) {
+          void player.seekTo(resumeSeconds);
+        }
+
+        if (autoPlay) {
+          player.play();
+          setAudioStatusOverride(null);
+          recordRecentPlay(track.id, resumeSeconds ?? 0);
+        } else {
+          setAudioStatusOverride('paused');
+        }
+      } catch {
+        setAudioStatusOverride('error');
+        setAudioError('ऑडियो लोड करने में त्रुटि हुई। कृपया पुनः प्रयास करें।');
+      }
+    },
+    [getAudioById, player, recordRecentPlay, state.musicPrefs.volume]
+  );
+
+  const playNextTrack = useCallback(
+    (playlistAudioIds?: string[]) => {
+      const pool =
+        playlistAudioIds && playlistAudioIds.length > 0
+          ? playlistAudioIds.map((id) => getAudioById(id)).filter((x): x is AudioItem => Boolean(x))
+          : audioTracks;
+      if (pool.length === 0) return;
+
+      if (state.musicPrefs.shuffleOn && pool.length > 1) {
+        const candidates = pool.filter((item) => item.id !== activeTrackId);
+        const pick = candidates[Math.floor(Math.random() * candidates.length)] ?? pool[0];
+        selectTrack(pick.id, true);
+        return;
+      }
+
+      const idx = pool.findIndex((t) => t.id === activeTrackId);
+      const next = pool[(idx + 1) % pool.length];
+      selectTrack(next.id, true);
+    },
+    [activeTrackId, audioTracks, getAudioById, selectTrack, state.musicPrefs.shuffleOn]
+  );
+
+  const playPrevTrack = useCallback(
+    (playlistAudioIds?: string[]) => {
+      const pool =
+        playlistAudioIds && playlistAudioIds.length > 0
+          ? playlistAudioIds.map((id) => getAudioById(id)).filter((x): x is AudioItem => Boolean(x))
+          : audioTracks;
+      if (pool.length === 0) return;
+
+      const idx = pool.findIndex((t) => t.id === activeTrackId);
+      const prevIdx = (idx - 1 + pool.length) % pool.length;
+      selectTrack(pool[prevIdx].id, true);
+    },
+    [activeTrackId, audioTracks, getAudioById, selectTrack]
+  );
+
+  // Handle track completion according to Repeat Mode
+  useEffect(() => {
+    if (playerStatus.didJustFinish && !handledFinishRef.current) {
+      handledFinishRef.current = true;
+      if (state.musicPrefs.repeatMode === 'one') {
+        void player.seekTo(0).then(() => {
+          player.play();
+          handledFinishRef.current = false;
+        });
+      } else if (state.musicPrefs.repeatMode === 'all') {
+        playNextTrack();
+      } else {
+        setAudioStatusOverride('paused');
+      }
+    } else if (!playerStatus.didJustFinish && playerStatus.playing) {
+      handledFinishRef.current = false;
+    }
+  }, [player, playerStatus.didJustFinish, playerStatus.playing, playNextTrack, state.musicPrefs.repeatMode]);
+
+  const audioStatus: AudioPlaybackStatus = audioStatusOverride
+    ? audioStatusOverride
+    : playerStatus.isBuffering
+      ? 'loading'
+      : playerStatus.playing
+        ? 'playing'
+        : playerStatus.isLoaded
+          ? 'paused'
+          : 'idle';
+
+  const toggleMusicPlay = useCallback(() => {
+    const track = getAudioById(activeTrackId);
+    const source = resolveMobileAudioSource(track?.filePath);
+    if (!track || !source || track.availabilityStatus !== 'AVAILABLE') {
+      setAudioStatusOverride('unavailable');
+      setAudioError('ऑडियो जल्द उपलब्ध होगा।');
+      return;
+    }
+
+    setAudioStatusOverride(null);
+    setAudioError(null);
+
+    if (playerStatus.playing) {
+      player.pause();
+      recordRecentPlay(track.id, playerStatus.currentTime || 0);
+      setAudioStatusOverride('paused');
+    } else {
+      if (!playerStatus.isLoaded) {
+        player.replace(source);
+      }
+      player.setActiveForLockScreen(true, {
+        title: track.titleHindi,
+        artist: track.deityNameHindi,
+        albumTitle: 'DainikMantra Bhakti',
+      });
+      player.play();
+      recordRecentPlay(track.id, playerStatus.currentTime || 0);
+    }
+  }, [activeTrackId, getAudioById, player, playerStatus.currentTime, playerStatus.isLoaded, playerStatus.playing, recordRecentPlay]);
+
+  const seekMusic = useCallback(
+    (seconds: number) => {
+      if (!Number.isFinite(seconds)) return;
+      const clamped = Math.max(0, Math.min(playerStatus.duration || seconds, seconds));
+      void player.seekTo(clamped);
+    },
+    [player, playerStatus.duration]
+  );
+
+  const setMusicVolume = useCallback((vol: number) => {
+    const safeVol = Math.min(1, Math.max(0, vol));
+    setState((prev) => ({
+      ...prev,
+      musicPrefs: { ...prev.musicPrefs, volume: safeVol },
+    }));
+  }, []);
+
+  const cycleRepeatMode = useCallback(() => {
+    setState((prev) => {
+      const order: MusicRepeatMode[] = ['one', 'all', 'off'];
+      const next = order[(order.indexOf(prev.musicPrefs.repeatMode) + 1) % order.length];
+      return { ...prev, musicPrefs: { ...prev.musicPrefs, repeatMode: next } };
+    });
+  }, []);
+
+  const toggleShuffle = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      musicPrefs: { ...prev.musicPrefs, shuffleOn: !prev.musicPrefs.shuffleOn },
+    }));
+  }, []);
+
+  const setPlaybackRate = useCallback((rate: number) => {
+    setState((prev) => ({
+      ...prev,
+      musicPrefs: { ...prev.musicPrefs, playbackRate: rate },
+    }));
+  }, []);
+
+  const stopMusic = useCallback(() => {
+    if (activeAudioItem) {
+      recordRecentPlay(activeAudioItem.id, playerStatus.currentTime || 0);
+    }
+    player.pause();
+    void player.seekTo(0);
+    player.clearLockScreenControls();
+    setAudioStatusOverride('idle');
+    setIsFullPlayerOpen(false);
+  }, [activeAudioItem, player, playerStatus.currentTime, recordRecentPlay]);
+
+  const toggleFavoriteAudio = useCallback((audioId: string) => {
+    setState((prev) => {
+      const exists = prev.favoriteAudioIds.includes(audioId);
+      return {
+        ...prev,
+        favoriteAudioIds: exists
+          ? prev.favoriteAudioIds.filter((id) => id !== audioId)
+          : [...prev.favoriteAudioIds, audioId],
+      };
+    });
+  }, []);
+
+  const isFavoriteAudio = useCallback(
+    (audioId: string) => state.favoriteAudioIds.includes(audioId),
+    [state.favoriteAudioIds]
+  );
+
+  const createPlaylist = useCallback((name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    const pl: UserPlaylist = {
+      id: `pl-${Date.now()}`,
+      name: clean,
+      audioIds: [],
+      createdAt: getIstDateContext().isoDateIst,
+    };
+    setState((prev) => ({ ...prev, userPlaylists: [...prev.userPlaylists, pl] }));
+  }, []);
+
+  const addAudioToPlaylist = useCallback((playlistId: string, audioId: string) => {
+    setState((prev) => ({
+      ...prev,
+      userPlaylists: prev.userPlaylists.map((pl) =>
+        pl.id === playlistId && !pl.audioIds.includes(audioId)
+          ? { ...pl, audioIds: [...pl.audioIds, audioId] }
+          : pl
+      ),
+    }));
+  }, []);
+
+  const removeAudioFromPlaylist = useCallback((playlistId: string, audioId: string) => {
+    setState((prev) => ({
+      ...prev,
+      userPlaylists: prev.userPlaylists.map((pl) =>
+        pl.id === playlistId ? { ...pl, audioIds: pl.audioIds.filter((id) => id !== audioId) } : pl
+      ),
+    }));
+  }, []);
+
+  // Auth lifecycle & cloud hydration
+  const hydrateAuthenticatedUser = useCallback(async (userId: string, email: string, fullName: string) => {
+    const flushRes = await flushPendingJaapSessions(userId);
+    setPendingSyncCount(flushRes.remainingCount);
+
+    const cloud = await fetchCloudUserState(userId, email, fullName);
+    if (cloud.data) {
+      const cloudData = cloud.data;
+      const pendingLocal = await loadPendingJaapQueue();
+      setState((prev) => {
+        const mergedMap = new Map<string, JaapSessionRecord>();
+        cloudData.jaapHistory.forEach((rec) => mergedMap.set(rec.id, rec));
+        pendingLocal.forEach((rec) => mergedMap.set(rec.id, rec));
+        const mergedHistory = Array.from(mergedMap.values())
+          .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+          .slice(0, 50);
+
+        return {
+          ...prev,
+          user: cloudData.profile,
+          selectedRashi: cloudData.profile.selectedRashi,
+          favoriteSlugs: cloudData.favoriteSlugs,
+          jaapHistory: mergedHistory,
+          reminderPrefs: cloudData.reminderPrefs,
+        };
+      });
+      setSyncNotice(
+        flushRes.syncedCount > 0
+          ? `ऑफ़लाइन सहेजे गए ${flushRes.syncedCount} जप सत्र क्लाउड से सिंक हुए।`
+          : null
+      );
+    } else if (cloud.error) {
+      setState((prev) => ({
+        ...prev,
+        user: {
+          id: userId,
+          fullName: fullName || 'साधक',
+          email,
+          preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
+          selectedRashi: prev.selectedRashi,
+        },
+      }));
+      setSyncNotice(`क्लाउड प्रोफ़ाइल सिंक समस्या: ${cloud.error}`);
+    }
+  }, []);
+
+  const refreshUserFromCloud = useCallback(async () => {
+    const session = await getCurrentSession();
+    if (session?.user) {
+      const metaName =
+        typeof session.user.user_metadata?.full_name === 'string'
+          ? session.user.user_metadata.full_name
+          : 'साधक';
+      await hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+    }
+  }, [hydrateAuthenticatedUser]);
+
+  useEffect(() => {
+    let active = true;
+    void getCurrentSession().then(async (session) => {
+      if (!active) return;
+      if (session?.user) {
+        const metaName =
+          typeof session.user.user_metadata?.full_name === 'string'
+            ? session.user.user_metadata.full_name
+            : 'साधक';
+        await hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+      } else {
+        setState((prev) => (prev.user ? { ...prev, user: null } : prev));
+      }
+      if (active) setAuthLoading(false);
+    });
+
+    const unsub = subscribeAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (session?.user) {
+        const metaName =
+          typeof session.user.user_metadata?.full_name === 'string'
+            ? session.user.user_metadata.full_name
+            : 'साधक';
+        void hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+      } else {
+        setState((prev) => ({ ...prev, user: null }));
+        setSyncNotice(null);
+      }
+      setAuthLoading(false);
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [hydrateAuthenticatedUser]);
+
+  const syncPendingNow = useCallback(async () => {
+    if (!state.user) return;
+    const res = await flushPendingJaapSessions(state.user.id);
+    setPendingSyncCount(res.remainingCount);
+    if (res.syncedCount > 0) {
+      setSyncNotice(`ऑफ़लाइन सहेजे गए ${res.syncedCount} जप सत्र क्लाउड पर सहेजे गए।`);
+    }
+  }, [state.user]);
+
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener((netState) => {
+      const offline = netState.isConnected === false;
+      setIsOffline(offline);
+      if (!offline && state.user) {
+        void syncPendingNow();
+      }
+    });
+    return () => unsubscribe();
+  }, [state.user, syncPendingNow]);
+
+  const logoutSession = useCallback(async () => {
+    await logoutUser();
+    setState((prev) => ({ ...prev, user: null }));
+    setSyncNotice(null);
+  }, []);
+
+  const updatePreferences = useCallback(
+    (prefs: { fullName?: string; preferredLanguage?: 'hi' | 'en'; selectedRashi?: RashiKey }) => {
+      setState((prev) => ({
+        ...prev,
+        selectedRashi: prefs.selectedRashi ?? prev.selectedRashi,
+        user: prev.user
+          ? {
+              ...prev.user,
+              fullName: prefs.fullName ?? prev.user.fullName,
+              preferredLanguage: prefs.preferredLanguage ?? prev.user.preferredLanguage,
+              selectedRashi: prefs.selectedRashi ?? prev.user.selectedRashi,
+            }
+          : null,
+      }));
+      if (state.user) {
+        void syncProfileAndPreferences(state.user.id, state.user.email, prefs);
+      }
+    },
+    [state.user]
+  );
+
+  const setSelectedRashi = useCallback(
+    (rashi: RashiKey) => {
+      setState((prev) => ({
+        ...prev,
+        selectedRashi: rashi,
+        user: prev.user ? { ...prev.user, selectedRashi: rashi } : null,
+      }));
+      if (state.user) {
+        void syncProfileAndPreferences(state.user.id, state.user.email, { selectedRashi: rashi });
+      }
+    },
+    [state.user]
+  );
+
+  const toggleFavorite = useCallback(
+    (slug: string) => {
+      const exists = state.favoriteSlugs.includes(slug);
+      setState((prev) => ({
+        ...prev,
+        favoriteSlugs: exists
+          ? prev.favoriteSlugs.filter((item) => item !== slug)
+          : [...prev.favoriteSlugs, slug],
+      }));
+      if (state.user) {
+        void syncFavouriteMantra(state.user.id, slug, !exists);
+      }
+    },
+    [state.favoriteSlugs, state.user]
+  );
+
+  const isFavorite = (slug: string) => state.favoriteSlugs.includes(slug);
+
+  // Jaap counter operations
+  const computeTotalElapsed = (jaap: ActiveJaapState, nowMs: number): number => {
+    if (jaap.isPaused || !jaap.lastResumedAtMs) return jaap.elapsedSeconds;
+    return jaap.elapsedSeconds + Math.max(0, Math.round((nowMs - jaap.lastResumedAtMs) / 1000));
+  };
+
+  const setActiveJaapMantra = useCallback(
+    (slug: string, suggestedTarget = 108) => {
+      const nowMs = Date.now();
+      const { isoDateIst } = getIstDateContext(new Date(nowMs));
+
+      setState((prev) => {
+        if (prev.activeJaap.mantraSlug === slug) return prev;
+        let nextHistory = prev.jaapHistory;
+        if (prev.activeJaap.count > 0 && !prev.activeJaap.isCompleted) {
+          const previousMantra = getMantraBySlug(prev.activeJaap.mantraSlug);
+          const totalDuration = Math.max(1, computeTotalElapsed(prev.activeJaap, nowMs));
+          const interrupted: JaapSessionRecord = {
+            id: `jaap-int-${nowMs}`,
+            mantraSlug: prev.activeJaap.mantraSlug,
+            mantraTitleHindi: previousMantra?.titleHindi ?? prev.activeJaap.mantraSlug,
+            targetCount: prev.activeJaap.target,
+            completedCount: prev.activeJaap.count,
+            status: 'in_progress',
+            durationSeconds: totalDuration,
+            dateIst: isoDateIst,
+            updatedAt: new Date(nowMs).toISOString(),
+          };
+          nextHistory = [interrupted, ...prev.jaapHistory].slice(0, 50);
+        }
+        return {
+          ...prev,
+          jaapHistory: nextHistory,
+          activeJaap: {
+            mantraSlug: slug,
+            count: 0,
+            target: suggestedTarget,
+            elapsedSeconds: 0,
+            isPaused: false,
+            isCompleted: false,
+            startedAtMs: null,
+            lastResumedAtMs: null,
+          },
+        };
+      });
+      setWasSessionRestored(false);
+    },
+    [getMantraBySlug]
+  );
+
+  const setActiveJaapTarget = useCallback((target: number) => {
+    const safeTarget = Math.max(1, Math.min(10008, Math.floor(target)));
+    setState((prev) => ({
+      ...prev,
+      activeJaap: {
+        ...prev.activeJaap,
+        target: safeTarget,
+        isCompleted: prev.activeJaap.count >= safeTarget,
+      },
+    }));
+  }, []);
+
+  const incrementJaap = useCallback(
+    (mantraTitleHindi: string): boolean => {
+      const nowMs = Date.now();
+      if (nowMs - lastTapAtRef.current < DEBOUNCE_MS) return false;
+      lastTapAtRef.current = nowMs;
+      if (state.activeJaap.isPaused) return false;
+
+      const { isoDateIst } = getIstDateContext(new Date(nowMs));
+      const willComplete = state.activeJaap.count + 1 === state.activeJaap.target;
+      const completedRecord: JaapSessionRecord | null = willComplete
+        ? {
+            id: `jaap-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+            mantraSlug: state.activeJaap.mantraSlug,
+            mantraTitleHindi,
+            targetCount: state.activeJaap.target,
+            completedCount: state.activeJaap.count + 1,
+            status: 'completed',
+            durationSeconds: Math.max(
+              1,
+              computeTotalElapsed(
+                { ...state.activeJaap, lastResumedAtMs: state.activeJaap.lastResumedAtMs ?? nowMs },
+                nowMs
+              )
+            ),
+            dateIst: isoDateIst,
+            updatedAt: new Date(nowMs).toISOString(),
+          }
+        : null;
+
+      if (state.vibrationEnabled) {
+        if (willComplete) {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        } else {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
+      }
+
+      setState((prev) => {
+        if (prev.activeJaap.isPaused) return prev;
+        const startedAtMs = prev.activeJaap.startedAtMs ?? nowMs;
+        const lastResumedAtMs = prev.activeJaap.lastResumedAtMs ?? nowMs;
+        const nextCount = prev.activeJaap.count + 1;
+        const reachedTarget = nextCount >= prev.activeJaap.target;
+        const totalDuration = Math.max(
+          1,
+          computeTotalElapsed({ ...prev.activeJaap, lastResumedAtMs }, nowMs)
+        );
+
+        let updatedHistory = prev.jaapHistory;
+        if (completedRecord && nextCount === prev.activeJaap.target) {
+          updatedHistory = [completedRecord, ...prev.jaapHistory].slice(0, 50);
+        }
+
+        return {
+          ...prev,
+          jaapHistory: updatedHistory,
+          activeJaap: {
+            ...prev.activeJaap,
+            count: nextCount,
+            elapsedSeconds: reachedTarget ? totalDuration : prev.activeJaap.elapsedSeconds,
+            isCompleted: reachedTarget,
+            startedAtMs,
+            lastResumedAtMs: reachedTarget ? null : lastResumedAtMs,
+          },
+        };
+      });
+
+      if (completedRecord && state.user) {
+        void syncJaapSessionToCloud(state.user.id, completedRecord).then(async (res) => {
+          const q = await loadPendingJaapQueue();
+          setPendingSyncCount(q.length);
+          if (!res.ok && res.error) {
+            setSyncNotice(`जप सत्र ऑफ़लाइन कतार में सुरक्षित: ${res.error}`);
+          } else {
+            setSyncNotice(null);
+          }
+        });
+      }
+
+      setWasSessionRestored(false);
+      return true;
+    },
+    [state.activeJaap, state.user, state.vibrationEnabled]
+  );
+
+  const undoJaap = useCallback(() => {
+    setState((prev) => {
+      const nextCount = Math.max(0, prev.activeJaap.count - 1);
+      return {
+        ...prev,
+        activeJaap: {
+          ...prev.activeJaap,
+          count: nextCount,
+          isCompleted: nextCount >= prev.activeJaap.target,
+        },
+      };
+    });
+  }, []);
+
+  const resetJaap = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      activeJaap: {
+        ...prev.activeJaap,
+        count: 0,
+        elapsedSeconds: 0,
+        isPaused: false,
+        isCompleted: false,
+        startedAtMs: null,
+        lastResumedAtMs: null,
+      },
+    }));
+    setWasSessionRestored(false);
+  }, []);
+
+  const pauseJaap = useCallback(() => {
+    const nowMs = Date.now();
+    setState((prev) => ({
+      ...prev,
+      activeJaap: {
+        ...prev.activeJaap,
+        elapsedSeconds: computeTotalElapsed(prev.activeJaap, nowMs),
+        isPaused: true,
+        lastResumedAtMs: null,
+      },
+    }));
+  }, []);
+
+  const resumeJaap = useCallback(() => {
+    const nowMs = Date.now();
+    setState((prev) => ({
+      ...prev,
+      activeJaap: {
+        ...prev.activeJaap,
+        isPaused: false,
+        startedAtMs: prev.activeJaap.startedAtMs ?? nowMs,
+        lastResumedAtMs: nowMs,
+      },
+    }));
+    setWasSessionRestored(false);
+  }, []);
+
+  const startFreshJaapRound = useCallback(() => {
+    resetJaap();
+  }, [resetJaap]);
+
+  const toggleVibration = useCallback(() => {
+    setState((prev) => ({ ...prev, vibrationEnabled: !prev.vibrationEnabled }));
+  }, []);
+
+  const dismissRestoredNotice = useCallback(() => setWasSessionRestored(false), []);
+
+  const updateReminderPrefs = useCallback(
+    async (prefs: Partial<ReminderPreferences>): Promise<string | null> => {
+      const nextPrefs: ReminderPreferences = {
+        ...state.reminderPrefs,
+        ...prefs,
+        updatedAt: getIstDateContext().isoDateIst,
+      };
+      setState((prev) => ({ ...prev, reminderPrefs: nextPrefs }));
+
+      if (state.user) {
+        void syncProfileAndPreferences(state.user.id, state.user.email, {
+          dailyPoojaEnabled: nextPrefs.dailyPoojaEnabled,
+          dailyMantraEnabled: nextPrefs.dailyMantraEnabled,
+          preferredTime: nextPrefs.preferredTime,
+        });
+      }
+
+      const scheduleRes = await syncDailyReminderSchedules(nextPrefs);
+      return scheduleRes.message;
+    },
+    [state.reminderPrefs, state.user]
+  );
+
+  return (
+    <MobileStateContext.Provider
+      value={{
+        user: state.user,
+        authLoading,
+        isOffline,
+        syncNotice,
+        pendingSyncCount,
+        selectedRashi: state.selectedRashi,
+        favoriteSlugs: state.favoriteSlugs,
+        favoriteAudioIds: state.favoriteAudioIds,
+        recentAudioPlays: state.recentAudioPlays,
+        userPlaylists: state.userPlaylists,
+        jaapHistory: state.jaapHistory,
+        activeJaap: state.activeJaap,
+        wasSessionRestored,
+        vibrationEnabled: state.vibrationEnabled,
+        activeTrackId,
+        activeAudioItem,
+        audioStatus,
+        audioError,
+        audioCurrentTime: playerStatus.currentTime || 0,
+        audioDuration: playerStatus.duration || activeAudioItem?.durationSeconds || 0,
+        musicVolume: state.musicPrefs.volume,
+        repeatMode: state.musicPrefs.repeatMode,
+        shuffleOn: state.musicPrefs.shuffleOn,
+        playbackRate: state.musicPrefs.playbackRate,
+        isFullPlayerOpen,
+        reminderPrefs: state.reminderPrefs,
+        logoutSession,
+        syncPendingNow,
+        refreshUserFromCloud,
+        updatePreferences,
+        setSelectedRashi,
+        toggleFavorite,
+        isFavorite,
+        toggleFavoriteAudio,
+        isFavoriteAudio,
+        createPlaylist,
+        addAudioToPlaylist,
+        removeAudioFromPlaylist,
+        setActiveJaapMantra,
+        setActiveJaapTarget,
+        incrementJaap,
+        undoJaap,
+        resetJaap,
+        pauseJaap,
+        resumeJaap,
+        startFreshJaapRound,
+        toggleVibration,
+        dismissRestoredNotice,
+        selectTrack,
+        toggleMusicPlay,
+        playNextTrack,
+        playPrevTrack,
+        seekMusic,
+        setMusicVolume,
+        cycleRepeatMode,
+        toggleShuffle,
+        setPlaybackRate,
+        openFullPlayer: () => setIsFullPlayerOpen(true),
+        closeFullPlayer: () => setIsFullPlayerOpen(false),
+        stopMusic,
+        downloadAudioTrack: downloadAndSaveMobileAudio,
+        updateReminderPrefs,
+      }}
+    >
+      {children}
+    </MobileStateContext.Provider>
+  );
+}
+
+export function useMobileState() {
+  const ctx = useContext(MobileStateContext);
+  if (!ctx) throw new Error('useMobileState must be used within MobileStateProvider');
+  return ctx;
+}
