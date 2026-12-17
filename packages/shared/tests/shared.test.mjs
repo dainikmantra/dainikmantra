@@ -128,12 +128,11 @@ test('Deity image metadata covers all 11 deities with valid files for READY port
     assert.ok(meta.altHindi.length > 10);
     assert.ok(meta.altEnglish.length > 10);
     assert.ok(meta.licenseNote.length > 10);
-    if (meta.status === 'READY') {
-      const webFile = path.resolve(import.meta.dirname, '../../../apps/web/public', meta.webImagePath.replace(/^\//, ''));
-      const mobFile = path.resolve(import.meta.dirname, '../../../apps/mobile/assets', meta.mobileAssetKey);
-      assert.ok(fs.existsSync(webFile), `Missing web portrait: ${webFile}`);
-      assert.ok(fs.existsSync(mobFile), `Missing mobile portrait: ${mobFile}`);
-    }
+    assert.equal(meta.status, 'READY', `Expected READY portrait for ${deity.slug}`);
+    const webFile = path.resolve(import.meta.dirname, '../../../apps/web/public', meta.webImagePath.replace(/^\//, ''));
+    const mobFile = path.resolve(import.meta.dirname, '../../../apps/mobile/assets', meta.mobileAssetKey);
+    assert.ok(fs.existsSync(webFile), `Missing web portrait: ${webFile}`);
+    assert.ok(fs.existsSync(mobFile), `Missing mobile portrait: ${mobFile}`);
   }
 });
 
@@ -198,7 +197,7 @@ test('Daily image rotation is deterministic per IST day, avoids consecutive repe
   assert.equal(upcoming.length, 5);
 
   // Zero approved images returns null (never unrelated deity)
-  const emptySel = selectDailyDeityImage('deity-durga');
+  const emptySel = selectDailyDeityImage('deity-unmapped');
   assert.equal(emptySel.image, null);
   assert.equal(emptySel.selectionReason, 'none_available');
 });

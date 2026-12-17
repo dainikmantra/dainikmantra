@@ -12,9 +12,12 @@ const BUNDLED_DEITY_IMAGES: Record<string, ImageSourcePropType> = {
   '/assets/images/deities/krishna/krishna-portrait-01.webp': require('../../assets/deities/krishna.webp'),
   '/assets/images/deities/ganesh/ganesh-portrait-01.webp': require('../../assets/deities/ganesha.webp'),
   '/assets/images/deities/hanuman/hanuman-portrait-01.webp': require('../../assets/deities/hanuman.webp'),
+  '/assets/images/deities/durga/durga-portrait-01.webp': require('../../assets/deities/durga.webp'),
+  '/assets/images/deities/lakshmi/lakshmi-portrait-01.webp': require('../../assets/deities/lakshmi.webp'),
   '/assets/images/deities/saraswati/saraswati-portrait-01.webp': require('../../assets/deities/saraswati.webp'),
   '/assets/images/deities/surya/surya-portrait-01.webp': require('../../assets/deities/surya.webp'),
   '/assets/images/deities/shani/shani-portrait-01.webp': require('../../assets/deities/shani.webp'),
+  '/assets/images/deities/brihaspati/brihaspati-portrait-01.webp': require('../../assets/deities/brihaspati.webp'),
 };
 
 const BUNDLED_AUDIO_ASSETS: Record<string, number> = {
