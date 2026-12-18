@@ -6,13 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   getIstDateContext,
   getWeekdayInfo,
-  POOJA_TRADITION_DISCLAIMER_HINDI,
   WEEKDAYS,
   type WeekdayKey,
 } from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
-import { StateNotice } from '../../src/components/StateNotice';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
@@ -67,8 +65,6 @@ export default function PoojaScreen() {
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
       <BrandHeader title="दैनिक एवं वार पूजा" showMusicShortcut showDeitiesShortcut />
       <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
-        <StateNotice variant="info" message={POOJA_TRADITION_DISCLAIMER_HINDI} />
-
         {/* 7 Weekday Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
           {WEEKDAYS.map((day) => {

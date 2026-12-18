@@ -28,6 +28,8 @@ export default function ProfileScreen() {
   const {
     user,
     authLoading,
+    authDeepLinkStatus,
+    setAuthDeepLinkStatus,
     syncNotice,
     pendingSyncCount,
     selectedRashi,
@@ -93,7 +95,18 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
       <BrandHeader title="साधक प्रोफ़ाइल" showMusicShortcut />
-      <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
+      <ScrollView
+        contentContainerStyle={COMMON_STYLES.contentContainer}
+        keyboardShouldPersistTaps="handled"
+      >
+        {authDeepLinkStatus.message && authDeepLinkStatus.variant === 'success' && (
+          <StateNotice
+            variant="success"
+            message={authDeepLinkStatus.message}
+            actionLabel="ठीक है"
+            onAction={() => setAuthDeepLinkStatus({ processing: false, variant: null, message: null })}
+          />
+        )}
         {syncNotice && <StateNotice variant="info" message={syncNotice} />}
 
         {/* Auth Account Card */}
@@ -305,7 +318,7 @@ export default function ProfileScreen() {
             <View style={{ marginTop: 10, gap: 8 }}>
               {jaapHistory.slice(0, 8).map((item) => (
                 <View key={item.id} style={styles.listRow}>
-                  <Text style={styles.btnLabel}>
+                  <Text style={[styles.btnLabel, { flex: 1 }]}>
                     {item.mantraTitleHindi} ({item.completedCount}/{item.targetCount})
                   </Text>
                   <Text style={COMMON_STYLES.mutedText}>{item.dateIst}</Text>

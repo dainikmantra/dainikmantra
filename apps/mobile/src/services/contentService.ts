@@ -27,6 +27,7 @@ import {
   type WordMeaning,
 } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { humanizeBackendError } from '../lib/errorMessages';
 import { loadContentCache, saveContentCache } from './offlineCache';
 
 type DeityRow = Database['public']['Tables']['deities']['Row'];
@@ -287,15 +288,16 @@ export async function fetchDevotionalContentBundle(): Promise<DevotionalContentB
       darshanRes.error;
 
     if (firstError) {
+      const friendly = humanizeBackendError(firstError.message);
       const cached = await loadContentCache<DevotionalContentBundle>();
       if (cached) {
         return {
           ...cached,
           source: 'cache',
-          errorMessage: `नेटवर्क समस्या — कैश्ड डेटा प्रदर्शित (${firstError.message})`,
+          errorMessage: `${friendly}`,
         };
       }
-      return buildStaticFallbackBundle(`डेटा लोड त्रुटि: ${firstError.message}`);
+      return buildStaticFallbackBundle(friendly);
     }
 
     const deityRows = deitiesRes.data ?? [];
@@ -362,15 +364,15 @@ export async function fetchDevotionalContentBundle(): Promise<DevotionalContentB
     return freshBundle;
   } catch (err) {
     const cached = await loadContentCache<DevotionalContentBundle>();
-    const msg = err instanceof Error ? err.message : 'नेटवर्क अनुपलब्ध';
+    const friendly = humanizeBackendError(err, 'इंटरनेट अनुपलब्ध — स्थानीय भक्ति संग्रह सक्रिय है।');
     if (cached) {
       return {
         ...cached,
         source: 'cache',
-        errorMessage: `ऑफ़लाइन मोड — सहेजा गया डेटा सक्रिय (${msg})`,
+        errorMessage: friendly,
       };
     }
-    return buildStaticFallbackBundle(`ऑफ़लाइन मोड — स्थानीय संग्रह सक्रिय (${msg})`);
+    return buildStaticFallbackBundle(friendly);
   }
 }
 
@@ -404,7 +406,7 @@ export async function fetchRashifalByDateIst(dateIst: string): Promise<{
         record: null,
         availableDates: [],
         source: 'fallback',
-        errorMessage: rowsRes.error.message,
+        errorMessage: humanizeBackendError(rowsRes.error.message),
       };
     }
 
@@ -455,7 +457,7 @@ export async function fetchRashifalByDateIst(dateIst: string): Promise<{
       record: null,
       availableDates: [],
       source: 'fallback',
-      errorMessage: err instanceof Error ? err.message : 'राशिफल लोड त्रुटि',
+      errorMessage: humanizeBackendError(err, 'राशिफल लोड नहीं हो सका। पारंपरिक डेमो राशिफल दिखाया जा रहा है।'),
     };
   }
 }

@@ -85,7 +85,11 @@ export default function MusicScreen() {
   };
 
   return (
-    <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
+    <ScrollView
+      style={COMMON_STYLES.screen}
+      contentContainerStyle={COMMON_STYLES.contentContainer}
+      keyboardShouldPersistTaps="handled"
+    >
       <StateNotice
         variant="info"
         message={`अभी ${audioTracks.length} सत्यापित ध्यान/मंदिर ट्रैक उपलब्ध हैं। जिन आरती या चालीसा की MP3 फाइलें अभी अपलोड नहीं हुई हैं, उन पर स्पष्ट रूप से "ऑडियो जल्द उपलब्ध होगा।" दर्शाया गया है।`}
