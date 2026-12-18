@@ -1,12 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getIstDateContext,
+  type AuthRefundStatus,
   type DemoUser,
+  type DevSubscriptionSimulationState,
   type JaapSessionRecord,
   type MusicRepeatMode,
   type RashiKey,
   type RecentAudioPlay,
   type ReminderPreferences,
+  type SubscriptionRecord,
   type UserPlaylist,
 } from '@dainikmantra/shared';
 
@@ -44,9 +47,16 @@ export interface MobilePersistedState {
   reminderPrefs: ReminderPreferences;
 }
 
+export interface DevSimulationCache {
+  state: DevSubscriptionSimulationState;
+  refundStatus: AuthRefundStatus;
+}
+
 const MOBILE_STATE_KEY = 'dainikmantra_mobile_state_v1';
 const PENDING_JAAP_KEY = 'dainikmantra_mobile_pending_jaap_v1';
 const CONTENT_CACHE_KEY = 'dainikmantra_mobile_content_cache_v1';
+const SUBSCRIPTION_CACHE_KEY = 'dainikmantra_mobile_subscription_cache_v1';
+const DEV_SIM_CACHE_KEY = 'dainikmantra_mobile_dev_sim_v1';
 
 export const DEFAULT_MOBILE_STATE: MobilePersistedState = {
   version: 1,
@@ -193,6 +203,47 @@ export async function loadContentCache<T>(): Promise<T | null> {
     const raw = await AsyncStorage.getItem(CONTENT_CACHE_KEY);
     if (!raw) return null;
     return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSubscriptionCache(sub: SubscriptionRecord | null): Promise<void> {
+  try {
+    if (!sub) {
+      await AsyncStorage.removeItem(SUBSCRIPTION_CACHE_KEY);
+      return;
+    }
+    await AsyncStorage.setItem(SUBSCRIPTION_CACHE_KEY, JSON.stringify(sub));
+  } catch {
+    // Ignore storage limit errors
+  }
+}
+
+export async function loadSubscriptionCache(userId: string): Promise<SubscriptionRecord | null> {
+  try {
+    const raw = await AsyncStorage.getItem(SUBSCRIPTION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SubscriptionRecord;
+    return parsed?.userId === userId ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDevSimulationCache(sim: DevSimulationCache): Promise<void> {
+  try {
+    await AsyncStorage.setItem(DEV_SIM_CACHE_KEY, JSON.stringify(sim));
+  } catch {
+    // Ignore dev cache write errors
+  }
+}
+
+export async function loadDevSimulationCache(): Promise<DevSimulationCache | null> {
+  try {
+    const raw = await AsyncStorage.getItem(DEV_SIM_CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as DevSimulationCache;
   } catch {
     return null;
   }

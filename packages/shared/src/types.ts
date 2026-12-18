@@ -400,6 +400,104 @@ export interface DemoUser {
   id: string;
   fullName: string;
   email: string;
+  phoneNumber?: string;
   preferredLanguage: 'hi' | 'en';
   selectedRashi: RashiKey;
+}
+
+export type SubscriptionStatus =
+  | 'free'
+  | 'pending'
+  | 'trial'
+  | 'active'
+  | 'expired'
+  | 'cancelled'
+  | 'halted';
+
+export type AuthRefundStatus =
+  | 'not_applicable'
+  | 'pending'
+  | 'initiated'
+  | 'processed'
+  | 'failed';
+
+export type DevSubscriptionSimulationState =
+  | 'real'
+  | 'unauthenticated'
+  | SubscriptionStatus;
+
+export interface SubscriptionRecord {
+  id: string;
+  userId: string;
+  phoneNumber: string | null;
+  subscriptionStatus: SubscriptionStatus;
+  planCode: string;
+  recurringAmountPaise: number;
+  authAmountPaise: number | null;
+  authPaymentId: string | null;
+  authRefundId: string | null;
+  authRefundAmountPaise: number | null;
+  authRefundStatus: AuthRefundStatus;
+  authRefundError: string | null;
+  authRefundedAt: string | null;
+  trialStartDate: string | null;
+  trialEndDate: string | null;
+  subscriptionStartDate: string | null;
+  subscriptionEndDate: string | null;
+  nextBillingDate: string | null;
+  cancelAtCycleEnd: boolean;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+  environment: 'test' | 'live';
+  razorpayCustomerId: string | null;
+  razorpaySubscriptionId: string | null;
+  mandateId: string | null;
+  paymentReference: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isSimulated?: boolean;
+}
+
+export function hasActiveSubscriptionAccess(
+  subscription: Pick<
+    SubscriptionRecord,
+    'subscriptionStatus' | 'trialEndDate' | 'subscriptionEndDate'
+  > | null | undefined,
+  nowMs = Date.now()
+): boolean {
+  if (!subscription) return false;
+  if (subscription.subscriptionStatus === 'active') {
+    if (subscription.subscriptionEndDate) {
+      const endMs = Date.parse(subscription.subscriptionEndDate);
+      if (Number.isFinite(endMs) && endMs < nowMs) return false;
+    }
+    return true;
+  }
+  if (subscription.subscriptionStatus === 'trial') {
+    if (subscription.trialEndDate) {
+      const trialEndMs = Date.parse(subscription.trialEndDate);
+      if (Number.isFinite(trialEndMs) && trialEndMs < nowMs) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+export function formatSubscriptionStatusHindi(status: SubscriptionStatus): string {
+  switch (status) {
+    case 'free':
+      return 'निःशुल्क (Free)';
+    case 'pending':
+      return 'सत्यापन प्रतीक्षारत (Pending)';
+    case 'trial':
+      return '2-दिन निःशुल्क ट्रायल (Trial)';
+    case 'active':
+      return 'सक्रिय प्रीमियम (Active)';
+    case 'expired':
+      return 'अवधि समाप्त (Expired)';
+    case 'cancelled':
+      return 'निरस्त (Cancelled)';
+    case 'halted':
+      return 'भुगतान अवरुद्ध (Halted)';
+  }
 }

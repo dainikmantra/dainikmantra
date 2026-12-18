@@ -23,6 +23,7 @@ export interface CloudUserState {
 export async function fetchCloudUserState(
   userId: string,
   fallbackEmail: string,
+  fallbackPhone: string,
   fallbackName: string
 ): Promise<{ data: CloudUserState | null; error: string | null }> {
   if (!isSupabaseConfigured || !supabase) {
@@ -84,6 +85,7 @@ export async function fetchCloudUserState(
           id: userId,
           fullName: profileRow?.full_name || fallbackName || 'साधक',
           email: profileRow?.email || fallbackEmail,
+          phoneNumber: profileRow?.phone_number || fallbackPhone || undefined,
           preferredLanguage,
           selectedRashi,
         },
@@ -108,7 +110,7 @@ export async function fetchCloudUserState(
 
 export async function syncProfileAndPreferences(
   userId: string,
-  email: string,
+  identity: { email?: string; phoneNumber?: string },
   patch: {
     fullName?: string;
     preferredLanguage?: 'hi' | 'en';
@@ -123,13 +125,16 @@ export async function syncProfileAndPreferences(
   }
 
   try {
-    if (patch.fullName !== undefined || patch.preferredLanguage !== undefined) {
+    if (patch.fullName !== undefined || patch.preferredLanguage !== undefined || identity.phoneNumber) {
       const profileUpdate: {
         id: string;
-        email: string;
+        email?: string;
+        phone_number?: string | null;
         full_name?: string;
         preferred_language?: string;
-      } = { id: userId, email };
+      } = { id: userId };
+      if (identity.email !== undefined) profileUpdate.email = identity.email;
+      if (identity.phoneNumber !== undefined) profileUpdate.phone_number = identity.phoneNumber || null;
       if (patch.fullName !== undefined) profileUpdate.full_name = patch.fullName.trim() || 'साधक';
       if (patch.preferredLanguage !== undefined) {
         profileUpdate.preferred_language = patch.preferredLanguage;

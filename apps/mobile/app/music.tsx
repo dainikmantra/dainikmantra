@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   AARTI_CATALOG,
   BHAKTI_AUDIO_CATEGORIES,
@@ -17,6 +17,7 @@ import {
 } from '@dainikmantra/shared';
 import { DeityPortraitView } from '../src/components/DeityPortraitView';
 import { StateNotice } from '../src/components/StateNotice';
+import { LockedFeatureWrapper } from '../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../src/context/ContentContext';
 import { useMobileState } from '../src/context/MobileStateContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../src/lib/theme';
@@ -85,11 +86,16 @@ export default function MusicScreen() {
   };
 
   return (
-    <ScrollView
-      style={COMMON_STYLES.screen}
-      contentContainerStyle={COMMON_STYLES.contentContainer}
-      keyboardShouldPersistTaps="handled"
+    <LockedFeatureWrapper
+      variant="screen"
+      titleHindi="भक्ति संगीत एवं ध्यान नाद अनलॉक करें"
+      descriptionHindi="सभी भक्ति ऑडियो श्रेणियाँ, प्लेलिस्ट व ऑफ़लाइन सहेजने की सुविधा हेतु 2-दिन ट्रायल शुरू करें।"
     >
+      <ScrollView
+        style={COMMON_STYLES.screen}
+        contentContainerStyle={COMMON_STYLES.contentContainer}
+        keyboardShouldPersistTaps="handled"
+      >
       <StateNotice
         variant="info"
         message={`अभी ${audioTracks.length} सत्यापित ध्यान/मंदिर ट्रैक उपलब्ध हैं। जिन आरती या चालीसा की MP3 फाइलें अभी अपलोड नहीं हुई हैं, उन पर स्पष्ट रूप से "ऑडियो जल्द उपलब्ध होगा।" दर्शाया गया है।`}
@@ -318,7 +324,8 @@ export default function MusicScreen() {
           })}
         </View>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </LockedFeatureWrapper>
   );
 }
 

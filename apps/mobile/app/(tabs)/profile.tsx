@@ -10,14 +10,16 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { RASHIFAL_LIST } from '@dainikmantra/shared';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { RASHIFAL_LIST, formatSubscriptionStatusHindi } from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
+import { DevTestingPanel } from '../../src/components/dev/DevTestingPanel';
 import { StateNotice } from '../../src/components/StateNotice';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { requestNotificationPermission } from '../../src/services/notificationService';
+import { maskIndianPhone } from '../../src/services/phoneAuthService';
 
 const TIME_OPTIONS = ['05:30', '06:30', '07:30', '19:00'] as const;
 
@@ -28,8 +30,8 @@ export default function ProfileScreen() {
   const {
     user,
     authLoading,
-    authDeepLinkStatus,
-    setAuthDeepLinkStatus,
+    subscription,
+    hasPremiumAccess,
     syncNotice,
     pendingSyncCount,
     selectedRashi,
@@ -99,17 +101,9 @@ export default function ProfileScreen() {
         contentContainerStyle={COMMON_STYLES.contentContainer}
         keyboardShouldPersistTaps="handled"
       >
-        {authDeepLinkStatus.message && authDeepLinkStatus.variant === 'success' && (
-          <StateNotice
-            variant="success"
-            message={authDeepLinkStatus.message}
-            actionLabel="ठीक है"
-            onAction={() => setAuthDeepLinkStatus({ processing: false, variant: null, message: null })}
-          />
-        )}
         {syncNotice && <StateNotice variant="info" message={syncNotice} />}
 
-        {/* Auth Account Card */}
+        {/* Auth Account Card (Phone OTP only) */}
         <View style={COMMON_STYLES.cardHighlight}>
           {authLoading ? (
             <Text style={COMMON_STYLES.mutedText}>सत्र स्थिति जांची जा रही है...</Text>
@@ -118,7 +112,11 @@ export default function ProfileScreen() {
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
                   <Text style={COMMON_STYLES.sectionTitle}>{user.fullName}</Text>
-                  <Text style={COMMON_STYLES.mutedText}>{user.email}</Text>
+                  <Text style={COMMON_STYLES.mutedText}>
+                    {user.phoneNumber
+                      ? maskIndianPhone(user.phoneNumber)
+                      : user.email || 'मोबाइल सत्यापित साधक'}
+                  </Text>
                 </View>
                 <Pressable onPress={() => void logoutSession()} style={COMMON_STYLES.outlineBtn}>
                   <Ionicons name="log-out-outline" size={18} color={COLORS.secondary} />
@@ -137,14 +135,42 @@ export default function ProfileScreen() {
             <View style={{ gap: 10 }}>
               <Text style={COMMON_STYLES.sectionTitle}>अतिथि मोड (Guest Mode)</Text>
               <Text style={COMMON_STYLES.mutedText}>
-                लॉगिन करने पर आपका जप इतिहास, पसंदीदा मंत्र और राशि प्राथमिकताएँ क्लाउड में सुरक्षित रहेंगी।
+                अपने +91 मोबाइल नंबर व OTP से लॉगिन करके सदस्यता, जप इतिहास और पसंदीदा मंत्र सुरक्षित रखें।
               </Text>
               <Pressable onPress={() => router.push('/auth')} style={COMMON_STYLES.primaryBtn}>
-                <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
-                <Text style={COMMON_STYLES.primaryBtnText}>Login / Register करें</Text>
+                <Ionicons name="call-outline" size={18} color="#FFFFFF" />
+                <Text style={COMMON_STYLES.primaryBtnText}>मोबाइल OTP से लॉगिन करें</Text>
               </Pressable>
             </View>
           )}
+        </View>
+
+        {/* Subscription Status & Management Card */}
+        <View style={COMMON_STYLES.card}>
+          <View style={styles.rowBetween}>
+            <View style={{ flex: 1 }}>
+              <Text style={COMMON_STYLES.sectionTitle}>मेरी सदस्यता (Subscription)</Text>
+              <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
+                स्थिति:{' '}
+                {subscription
+                  ? formatSubscriptionStatusHindi(subscription.subscriptionStatus)
+                  : 'निःशुल्क पूर्वावलोकन'}
+                {subscription?.isSimulated ? ' (Dev Sim)' : ''}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push(user ? '/subscription' : '/auth')}
+              style={hasPremiumAccess ? COMMON_STYLES.outlineBtn : COMMON_STYLES.primaryBtn}
+            >
+              <Text
+                style={
+                  hasPremiumAccess ? COMMON_STYLES.outlineBtnText : COMMON_STYLES.primaryBtnText
+                }
+              >
+                {hasPremiumAccess ? 'प्रबंधित करें' : 'अनलॉक करें'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Preferences Card */}
@@ -327,6 +353,8 @@ export default function ProfileScreen() {
             </View>
           )}
         </View>
+
+        <DevTestingPanel />
       </ScrollView>
     </SafeAreaView>
   );

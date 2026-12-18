@@ -8,12 +8,13 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   MANTRA_CATEGORIES,
   type MantraCategoryKey,
 } from '@dainikmantra/shared';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
@@ -54,11 +55,16 @@ export default function MantraLibraryScreen() {
   const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
-    <ScrollView
-      style={COMMON_STYLES.screen}
-      contentContainerStyle={COMMON_STYLES.contentContainer}
-      keyboardShouldPersistTaps="handled"
+    <LockedFeatureWrapper
+      variant="screen"
+      titleHindi="संस्कृत मंत्र संग्रह अनलॉक करें"
+      descriptionHindi="सभी 13 श्रेणियों के प्रमाणित संस्कृत मंत्र, हिंदी उच्चारण व अर्थ देखने हेतु 2-दिन ट्रायल शुरू करें।"
     >
+      <ScrollView
+        style={COMMON_STYLES.screen}
+        contentContainerStyle={COMMON_STYLES.contentContainer}
+        keyboardShouldPersistTaps="handled"
+      >
       <View style={COMMON_STYLES.card}>
         <TextInput
           style={COMMON_STYLES.input}
@@ -232,7 +238,8 @@ export default function MantraLibraryScreen() {
           )}
         </View>
       )}
-    </ScrollView>
+      </ScrollView>
+    </LockedFeatureWrapper>
   );
 }
 

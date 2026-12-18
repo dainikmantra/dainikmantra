@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   FESTIVAL_GUIDES,
   getActiveFestivalForIstDate,
@@ -24,6 +25,7 @@ import { BrandHeader } from '../../src/components/BrandHeader';
 import { CircularProgressSvg } from '../../src/components/CircularProgressSvg';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
 import { StateNotice } from '../../src/components/StateNotice';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
@@ -45,6 +47,8 @@ export default function HomeScreen() {
 
   const {
     user,
+    hasPremiumAccess,
+    subscription,
     isOffline,
     activeJaap,
     selectedRashi,
@@ -205,42 +209,48 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Section 2: Multi-Deity Selection for Today */}
-        <View style={{ gap: 10 }}>
-          <View style={styles.sectionHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={COMMON_STYLES.sectionTitle}>आज आप किसकी पूजा करना चाहते हैं?</Text>
-              <Text style={COMMON_STYLES.sectionSubtitle}>
-                {ist.weekdayHindi} से जुड़े प्रचलित देव विकल्प (अन्य वार देखने के लिए सभी देखें खोलें)
-              </Text>
-            </View>
-            <Pressable onPress={() => router.push('/(tabs)/pooja')} style={COMMON_STYLES.softBtn}>
-              <Text style={styles.linkText}>सभी देखें</Text>
-            </Pressable>
-          </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
-            {todayDeities.map(({ relation, deity }) => (
-              <Pressable
-                key={relation.id}
-                onPress={() => router.push(`/deities/${deity.slug}`)}
-                style={[COMMON_STYLES.card, styles.deityCardH]}
-              >
-                <DeityPortraitView
-                  deityId={deity.id}
-                  theme={deity.theme}
-                  deityNameHindi={deity.nameHindi}
-                />
-                <Text style={styles.deityCardTitle}>{deity.nameHindi}</Text>
-                <Text style={styles.deityCardLabel} numberOfLines={2}>
-                  {relation.associationLabelHindi}
+        {/* Section 2: Multi-Deity Selection for Today (Protected with Paywall Blur) */}
+        <LockedFeatureWrapper
+          variant="card"
+          titleHindi="आज की देव-वार पूजा विधि अनलॉक करें"
+          descriptionHindi="सभी देवताओं की संपूर्ण पूजा सामग्री, विधि और संबंधित मंत्र देखने के लिए 2-दिन का निःशुल्क ट्रायल शुरू करें।"
+        >
+          <View style={{ gap: 10 }}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={COMMON_STYLES.sectionTitle}>आज आप किसकी पूजा करना चाहते हैं?</Text>
+                <Text style={COMMON_STYLES.sectionSubtitle}>
+                  {ist.weekdayHindi} से जुड़े प्रचलित देव विकल्प (अन्य वार देखने के लिए सभी देखें खोलें)
                 </Text>
+              </View>
+              <Pressable onPress={() => router.push('/(tabs)/pooja')} style={COMMON_STYLES.softBtn}>
+                <Text style={styles.linkText}>सभी देखें</Text>
               </Pressable>
-            ))}
-          </ScrollView>
-        </View>
+            </View>
 
-        {/* Section 3: Daily Recommended Mantra */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
+              {todayDeities.map(({ relation, deity }) => (
+                <Pressable
+                  key={relation.id}
+                  onPress={() => router.push(`/deities/${deity.slug}`)}
+                  style={[COMMON_STYLES.card, styles.deityCardH]}
+                >
+                  <DeityPortraitView
+                    deityId={deity.id}
+                    theme={deity.theme}
+                    deityNameHindi={deity.nameHindi}
+                  />
+                  <Text style={styles.deityCardTitle}>{deity.nameHindi}</Text>
+                  <Text style={styles.deityCardLabel} numberOfLines={2}>
+                    {relation.associationLabelHindi}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </LockedFeatureWrapper>
+
+        {/* Section 3: Daily Recommended Mantra (Free Preview) */}
         {featuredMantra && (
           <View style={COMMON_STYLES.card}>
             <View style={styles.sectionHeaderRow}>
@@ -286,131 +296,182 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Section 4: Active / Shortcut Jaap Counter */}
-        <View style={[COMMON_STYLES.card, { alignItems: 'center', gap: 12 }]}>
-          <Text style={COMMON_STYLES.sectionTitle}>मंत्र जप काउंटर</Text>
-          <CircularProgressSvg current={activeJaap.count} target={activeJaap.target} size={154} />
-          <Text style={COMMON_STYLES.mutedText}>
-            {activeJaap.count > 0 && !activeJaap.isCompleted
-              ? `पिछला सत्र जारी रखें (${activeJaap.count}/${activeJaap.target})`
-              : '11, 21, 51, 108 या कस्टम लक्ष्य के साथ जप करें'}
-          </Text>
-          <Pressable
-            onPress={() => router.push('/(tabs)/jaap')}
-            style={[COMMON_STYLES.primaryBtn, { width: '100%' }]}
-          >
-            <Text style={COMMON_STYLES.primaryBtnText}>
-              {activeJaap.count > 0 ? 'जप जारी रखें' : 'काउंटर खोलें'}
+        {/* Section 4: Active / Shortcut Jaap Counter (Protected) */}
+        <LockedFeatureWrapper
+          variant="card"
+          titleHindi="इंटरैक्टिव मंत्र जप काउंटर अनलॉक करें"
+          descriptionHindi="11, 21, 51, 108 व कस्टम लक्ष्य के साथ जप इतिहास सहेजने हेतु ट्रायल शुरू करें।"
+        >
+          <View style={[COMMON_STYLES.card, { alignItems: 'center', gap: 12 }]}>
+            <Text style={COMMON_STYLES.sectionTitle}>मंत्र जप काउंटर</Text>
+            <CircularProgressSvg current={activeJaap.count} target={activeJaap.target} size={154} />
+            <Text style={COMMON_STYLES.mutedText}>
+              {activeJaap.count > 0 && !activeJaap.isCompleted
+                ? `पिछला सत्र जारी रखें (${activeJaap.count}/${activeJaap.target})`
+                : '11, 21, 51, 108 या कस्टम लक्ष्य के साथ जप करें'}
             </Text>
-          </Pressable>
-        </View>
-
-        {/* Section 5: Mantra Categories Quick Grid */}
-        <View style={COMMON_STYLES.card}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={COMMON_STYLES.sectionTitle}>मंत्र श्रेणियाँ</Text>
-            <Pressable onPress={() => router.push('/mantras')}>
-              <Text style={styles.linkText}>सभी देखें →</Text>
+            <Pressable
+              onPress={() => router.push('/(tabs)/jaap')}
+              style={[COMMON_STYLES.primaryBtn, { width: '100%' }]}
+            >
+              <Text style={COMMON_STYLES.primaryBtnText}>
+                {activeJaap.count > 0 ? 'जप जारी रखें' : 'काउंटर खोलें'}
+              </Text>
             </Pressable>
           </View>
-          <View style={styles.chipGrid}>
-            {featuredCategories.map((cat) => (
-              <Pressable
-                key={cat.key}
-                onPress={() => router.push({ pathname: '/mantras', params: { category: cat.key } })}
-                style={styles.catChip}
-              >
-                <Text style={styles.catChipText}>{cat.titleHindi}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        </LockedFeatureWrapper>
 
-        {/* Section 6: Bhakti Audio Quick Preview */}
-        {activeAudioItem && (
+        {/* Section 5: Mantra Categories Quick Grid (Protected) */}
+        <LockedFeatureWrapper
+          variant="card"
+          titleHindi="पूर्ण संस्कृत मंत्र संग्रह अनलॉक करें"
+          descriptionHindi="13 श्रेणियों के सभी प्रमाणित संस्कृत मंत्र, शब्दार्थ व स्रोत पढ़ें।"
+        >
           <View style={COMMON_STYLES.card}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={COMMON_STYLES.sectionTitle}>भक्ति संगीत एवं ध्यान नाद</Text>
-              <Pressable onPress={() => router.push('/music')}>
-                <Text style={styles.linkText}>सभी ट्रैक →</Text>
+              <Text style={COMMON_STYLES.sectionTitle}>मंत्र श्रेणियाँ</Text>
+              <Pressable onPress={() => router.push('/mantras')}>
+                <Text style={styles.linkText}>सभी देखें →</Text>
               </Pressable>
             </View>
-            <Text style={[COMMON_STYLES.bodyText, { marginTop: 8, fontWeight: '700' }]}>
-              {activeAudioItem.titleHindi}
-            </Text>
-            <Text style={COMMON_STYLES.mutedText}>
-              {activeAudioItem.deityNameHindi} • {activeAudioItem.durationLabel}
-            </Text>
-            <View style={[styles.rowGap, { marginTop: 12 }]}>
-              <Pressable onPress={toggleMusicPlay} style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}>
-                <Ionicons
-                  name={audioStatus === 'playing' ? 'pause' : 'play'}
-                  size={18}
-                  color="#FFFFFF"
-                />
-                <Text style={COMMON_STYLES.primaryBtnText}>
-                  {audioStatus === 'playing' ? 'रोकें (Pause)' : 'सुनें (Play)'}
-                </Text>
-              </Pressable>
-              <Pressable onPress={openFullPlayer} style={[COMMON_STYLES.outlineBtn, { flex: 1 }]}>
-                <Text style={COMMON_STYLES.outlineBtnText}>फुल प्लेयर</Text>
-              </Pressable>
+            <View style={styles.chipGrid}>
+              {featuredCategories.map((cat) => (
+                <Pressable
+                  key={cat.key}
+                  onPress={() => router.push({ pathname: '/mantras', params: { category: cat.key } })}
+                  style={styles.catChip}
+                >
+                  <Text style={styles.catChipText}>{cat.titleHindi}</Text>
+                </Pressable>
+              ))}
             </View>
           </View>
+        </LockedFeatureWrapper>
+
+        {/* Section 6: Bhakti Audio Quick Preview (Protected) */}
+        {activeAudioItem && (
+          <LockedFeatureWrapper
+            variant="card"
+            titleHindi="भक्ति संगीत एवं ध्यान नाद अनलॉक करें"
+            descriptionHindi="आरती, मंत्र, ध्यान व मंदिर ध्वनि प्लेयर का पूर्ण अनुभव प्राप्त करें।"
+          >
+            <View style={COMMON_STYLES.card}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={COMMON_STYLES.sectionTitle}>भक्ति संगीत एवं ध्यान नाद</Text>
+                <Pressable onPress={() => router.push('/music')}>
+                  <Text style={styles.linkText}>सभी ट्रैक →</Text>
+                </Pressable>
+              </View>
+              <Text style={[COMMON_STYLES.bodyText, { marginTop: 8, fontWeight: '700' }]}>
+                {activeAudioItem.titleHindi}
+              </Text>
+              <Text style={COMMON_STYLES.mutedText}>
+                {activeAudioItem.deityNameHindi} • {activeAudioItem.durationLabel}
+              </Text>
+              <View style={[styles.rowGap, { marginTop: 12 }]}>
+                <Pressable onPress={toggleMusicPlay} style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}>
+                  <Ionicons
+                    name={audioStatus === 'playing' ? 'pause' : 'play'}
+                    size={18}
+                    color="#FFFFFF"
+                  />
+                  <Text style={COMMON_STYLES.primaryBtnText}>
+                    {audioStatus === 'playing' ? 'रोकें (Pause)' : 'सुनें (Play)'}
+                  </Text>
+                </Pressable>
+                <Pressable onPress={openFullPlayer} style={[COMMON_STYLES.outlineBtn, { flex: 1 }]}>
+                  <Text style={COMMON_STYLES.outlineBtnText}>फुल प्लेयर</Text>
+                </Pressable>
+              </View>
+            </View>
+          </LockedFeatureWrapper>
         )}
 
-        {/* Section 7: Daily Rashifal Preview */}
-        <Pressable
-          onPress={() => router.push('/(tabs)/rashifal')}
-          style={COMMON_STYLES.card}
+        {/* Section 7: Daily Rashifal Preview (Protected) */}
+        <LockedFeatureWrapper
+          variant="card"
+          titleHindi="दैनिक राशिफल (12 राशियाँ) अनलॉक करें"
+          descriptionHindi="करियर, वित्त, संबंध व स्वास्थ्य मार्गदर्शन देखने के लिए अनलॉक करें।"
         >
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[COMMON_STYLES.sectionTitle, { flex: 1 }]}>
-              दैनिक राशिफल — {myRashi.nameHindi} ({myRashi.symbol})
+          <Pressable
+            onPress={() => router.push('/(tabs)/rashifal')}
+            style={COMMON_STYLES.card}
+          >
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[COMMON_STYLES.sectionTitle, { flex: 1 }]}>
+                दैनिक राशिफल — {myRashi.nameHindi} ({myRashi.symbol})
+              </Text>
+              <Ionicons name="chevron-forward" size={20} color={COLORS.secondary} />
+            </View>
+            <Text style={[COMMON_STYLES.bodyText, { marginTop: 8 }]} numberOfLines={3}>
+              {myRashi.overviewHindi}
             </Text>
-            <Ionicons name="chevron-forward" size={20} color={COLORS.secondary} />
-          </View>
-          <Text style={[COMMON_STYLES.bodyText, { marginTop: 8 }]} numberOfLines={3}>
-            {myRashi.overviewHindi}
-          </Text>
-          <Text style={[COMMON_STYLES.mutedText, { marginTop: 6, fontSize: 12 }]}>
-            सभी 12 राशियाँ देखने के लिए स्पर्श करें (पारंपरिक डेमो मार्गदर्शन)
-          </Text>
-        </Pressable>
+            <Text style={[COMMON_STYLES.mutedText, { marginTop: 6, fontSize: 12 }]}>
+              सभी 12 राशियाँ देखने के लिए स्पर्श करें (पारंपरिक डेमो मार्गदर्शन)
+            </Text>
+          </Pressable>
+        </LockedFeatureWrapper>
 
-        {/* Section 8: Quick Weekdays + Primary Pooja Link */}
-        <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>सप्ताह के 7 वार एवं प्रमुख पर्व</Text>
-          {primaryGuide && (
-            <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-              आज की प्रमुख विधि: {primaryGuide.titleHindi}
-            </Text>
-          )}
-          <View style={styles.chipGrid}>
-            {WEEKDAYS.map((day) => (
-              <Pressable
-                key={day.key}
-                onPress={() => router.push({ pathname: '/(tabs)/pooja', params: { day: day.key } })}
-                style={[
-                  styles.catChip,
-                  day.key === ist.weekdayKey && { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-                ]}
-              >
-                <Text
+        {/* Section 8: Quick Weekdays + Primary Pooja Link (Protected) */}
+        <LockedFeatureWrapper
+          variant="card"
+          titleHindi="वार-वार पूजा एवं पर्व मार्गदर्शिका"
+          descriptionHindi="7 वारों की पूजा और प्रमुख व्रत-पर्व निर्देश अनलॉक करें।"
+        >
+          <View style={COMMON_STYLES.card}>
+            <Text style={COMMON_STYLES.sectionTitle}>सप्ताह के 7 वार एवं प्रमुख पर्व</Text>
+            {primaryGuide && (
+              <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
+                आज की प्रमुख विधि: {primaryGuide.titleHindi}
+              </Text>
+            )}
+            <View style={styles.chipGrid}>
+              {WEEKDAYS.map((day) => (
+                <Pressable
+                  key={day.key}
+                  onPress={() => router.push({ pathname: '/(tabs)/pooja', params: { day: day.key } })}
                   style={[
-                    styles.catChipText,
-                    day.key === ist.weekdayKey && { color: '#FFFFFF' },
+                    styles.catChip,
+                    day.key === ist.weekdayKey && { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
                   ]}
                 >
-                  {day.weekdayHindi}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={[
+                      styles.catChipText,
+                      day.key === ist.weekdayKey && { color: '#FFFFFF' },
+                    ]}
+                  >
+                    {day.weekdayHindi}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={[COMMON_STYLES.mutedText, { marginTop: 12 }]}>
+              प्रमुख पर्व: {FESTIVAL_GUIDES.slice(0, 4).map((f) => f.nameHindi).join(' • ')}
+            </Text>
           </View>
-          <Text style={[COMMON_STYLES.mutedText, { marginTop: 12 }]}>
-            प्रमुख पर्व: {FESTIVAL_GUIDES.slice(0, 4).map((f) => f.nameHindi).join(' • ')}
-          </Text>
-        </View>
+        </LockedFeatureWrapper>
+
+        {!hasPremiumAccess && (
+          <Pressable
+            onPress={() => router.push(user ? '/subscription' : '/auth')}
+            style={COMMON_STYLES.primaryBtn}
+          >
+            <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+            <Text style={COMMON_STYLES.primaryBtnText}>
+              {user
+                ? '₹1 UPI मैंडेट से 2-दिन ट्रायल अनलॉक करें'
+                : 'लॉगिन करें व 2-दिन ट्रायल शुरू करें'}
+            </Text>
+          </Pressable>
+        )}
+
+        {hasPremiumAccess && subscription?.isSimulated && (
+          <StateNotice
+            variant="info"
+            message="Dev Simulation सक्रिय है — प्रीमियम सामग्री अनलॉक मोड में दिख रही है।"
+          />
+        )}
       </ScrollView>
     </SafeAreaView>
   );

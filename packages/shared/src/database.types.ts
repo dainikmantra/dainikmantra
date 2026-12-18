@@ -433,6 +433,7 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          phone_number: string | null
           preferred_language: string
           profile_image: string | null
           updated_at: string
@@ -443,6 +444,7 @@ export type Database = {
           email?: string
           full_name?: string
           id: string
+          phone_number?: string | null
           preferred_language?: string
           profile_image?: string | null
           updated_at?: string
@@ -452,6 +454,7 @@ export type Database = {
           email?: string
           full_name?: string
           id?: string
+          phone_number?: string | null
           preferred_language?: string
           profile_image?: string | null
           updated_at?: string
@@ -510,6 +513,149 @@ export type Database = {
           source_reference?: string
           updated_at?: string
           zodiac_sign?: string
+        }
+        Relationships: []
+      }
+      subscription_webhook_events: {
+        Row: {
+          environment: string
+          error_message: string | null
+          event_id: string
+          event_type: string
+          id: string
+          payload: NonNullable<Json>
+          processed_at: string | null
+          processing_status: string
+          provider: string
+          razorpay_payment_id: string | null
+          razorpay_refund_id: string | null
+          razorpay_subscription_id: string | null
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          environment?: string
+          error_message?: string | null
+          event_id: string
+          event_type: string
+          id?: string
+          payload: NonNullable<Json>
+          processed_at?: string | null
+          processing_status?: string
+          provider?: string
+          razorpay_payment_id?: string | null
+          razorpay_refund_id?: string | null
+          razorpay_subscription_id?: string | null
+          received_at?: string
+        }
+        Update: {
+          environment?: string
+          error_message?: string | null
+          event_id?: string
+          event_type?: string
+          id?: string
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          processing_status?: string
+          provider?: string
+          razorpay_payment_id?: string | null
+          razorpay_refund_id?: string | null
+          razorpay_subscription_id?: string | null
+          received_at?: string
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          auth_amount_paise: number | null
+          auth_payment_id: string | null
+          auth_refund_amount_paise: number | null
+          auth_refund_error: string | null
+          auth_refund_id: string | null
+          auth_refund_status: string
+          auth_refunded_at: string | null
+          cancel_at_cycle_end: boolean
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          environment: string
+          id: string
+          mandate_id: string | null
+          next_billing_date: string | null
+          payment_reference: string | null
+          phone_number: string | null
+          plan_code: string
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          recurring_amount_paise: number
+          subscription_end_date: string | null
+          subscription_start_date: string | null
+          subscription_status: string
+          trial_end_date: string | null
+          trial_start_date: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_amount_paise?: number | null
+          auth_payment_id?: string | null
+          auth_refund_amount_paise?: number | null
+          auth_refund_error?: string | null
+          auth_refund_id?: string | null
+          auth_refund_status?: string
+          auth_refunded_at?: string | null
+          cancel_at_cycle_end?: boolean
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          environment?: string
+          id?: string
+          mandate_id?: string | null
+          next_billing_date?: string | null
+          payment_reference?: string | null
+          phone_number?: string | null
+          plan_code?: string
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          recurring_amount_paise?: number
+          subscription_end_date?: string | null
+          subscription_start_date?: string | null
+          subscription_status?: string
+          trial_end_date?: string | null
+          trial_start_date?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auth_amount_paise?: number | null
+          auth_payment_id?: string | null
+          auth_refund_amount_paise?: number | null
+          auth_refund_error?: string | null
+          auth_refund_id?: string | null
+          auth_refund_status?: string
+          auth_refunded_at?: string | null
+          cancel_at_cycle_end?: boolean
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          environment?: string
+          id?: string
+          mandate_id?: string | null
+          next_billing_date?: string | null
+          payment_reference?: string | null
+          phone_number?: string | null
+          plan_code?: string
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          recurring_amount_paise?: number
+          subscription_end_date?: string | null
+          subscription_start_date?: string | null
+          subscription_status?: string
+          trial_end_date?: string | null
+          trial_start_date?: string | null
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }

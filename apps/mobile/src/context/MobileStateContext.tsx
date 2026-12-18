@@ -4,32 +4,42 @@ import * as Haptics from 'expo-haptics';
 import NetInfo from '@react-native-community/netinfo';
 import {
   getIstDateContext,
+  hasActiveSubscriptionAccess,
   type AudioItem,
+  type AuthRefundStatus,
   type DemoUser,
+  type DevSubscriptionSimulationState,
   type JaapSessionRecord,
   type MusicRepeatMode,
   type RashiKey,
   type RecentAudioPlay,
   type ReminderPreferences,
+  type SubscriptionRecord,
   type UserPlaylist,
 } from '@dainikmantra/shared';
 import { useDevotionalContent } from './ContentContext';
+import { buildSimulatedSubscription, isDevTestingEnabled } from '../lib/devTesting';
 import { resolveMobileAudioSource } from '../lib/mediaAssets';
 import {
   getCurrentSession,
   logoutUser,
   subscribeAuthStateChange,
-} from '../services/authService';
+} from '../services/phoneAuthService';
 import { downloadAndSaveMobileAudio } from '../services/audioDownloadService';
 import { syncDailyReminderSchedules } from '../services/notificationService';
 import {
   DEFAULT_MOBILE_STATE,
+  loadDevSimulationCache,
   loadMobileState,
   loadPendingJaapQueue,
+  loadSubscriptionCache,
+  saveDevSimulationCache,
   saveMobileState,
+  saveSubscriptionCache,
   type ActiveJaapState,
   type MobilePersistedState,
 } from '../services/offlineCache';
+import { fetchUserSubscription } from '../services/subscriptionStatusService';
 import {
   fetchCloudUserState,
   flushPendingJaapSessions,
@@ -40,15 +50,13 @@ import {
 
 export type AudioPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'unavailable' | 'error';
 
-export interface AuthDeepLinkStatus {
-  processing: boolean;
-  variant: 'info' | 'success' | 'error' | null;
-  message: string | null;
-}
-
 interface MobileStateContextValue {
   user: DemoUser | null;
   authLoading: boolean;
+  subscription: SubscriptionRecord | null;
+  subscriptionLoading: boolean;
+  hasPremiumAccess: boolean;
+  hasSkippedPaywall: boolean;
   isOffline: boolean;
   syncNotice: string | null;
   pendingSyncCount: number;
@@ -73,11 +81,16 @@ interface MobileStateContextValue {
   playbackRate: number;
   isFullPlayerOpen: boolean;
   reminderPrefs: ReminderPreferences;
-  authDeepLinkStatus: AuthDeepLinkStatus;
-  setAuthDeepLinkStatus: (next: AuthDeepLinkStatus) => void;
+  devSimEnabled: boolean;
+  devSimState: DevSubscriptionSimulationState;
+  devRefundStatus: AuthRefundStatus;
+  setDevSimulation: (next: DevSubscriptionSimulationState, refundStatus?: AuthRefundStatus) => void;
+  skipPaywallForSession: () => void;
+  resetPaywallSkip: () => void;
   logoutSession: () => Promise<void>;
   syncPendingNow: () => Promise<void>;
   refreshUserFromCloud: () => Promise<void>;
+  refreshSubscription: () => Promise<void>;
   updatePreferences: (prefs: {
     fullName?: string;
     preferredLanguage?: 'hi' | 'en';
@@ -133,11 +146,12 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   const [audioStatusOverride, setAudioStatusOverride] = useState<AudioPlaybackStatus | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [isFullPlayerOpen, setIsFullPlayerOpen] = useState(false);
-  const [authDeepLinkStatus, setAuthDeepLinkStatus] = useState<AuthDeepLinkStatus>({
-    processing: false,
-    variant: null,
-    message: null,
-  });
+  const [realSubscription, setRealSubscription] = useState<SubscriptionRecord | null>(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState<boolean>(false);
+  const [hasSkippedPaywall, setHasSkippedPaywall] = useState<boolean>(false);
+  const devSimEnabled = isDevTestingEnabled();
+  const [devSimState, setDevSimState] = useState<DevSubscriptionSimulationState>('real');
+  const [devRefundStatus, setDevRefundStatus] = useState<AuthRefundStatus>('processed');
   const stateRef = useRef<MobilePersistedState>(DEFAULT_MOBILE_STATE);
   stateRef.current = state;
   const lastTapAtRef = useRef<number>(0);
@@ -145,12 +159,19 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   const initialSessionDoneRef = useRef<boolean>(false);
   const hydratingUserRef = useRef<string | null>(null);
 
-  // Load persisted mobile AsyncStorage state on launch
+  // Load persisted mobile AsyncStorage state (+ dev simulator state if dev build) on launch
   useEffect(() => {
     let active = true;
     void loadMobileState().then(async (loaded) => {
       if (!active) return;
       const queue = await loadPendingJaapQueue();
+      if (devSimEnabled) {
+        const sim = await loadDevSimulationCache();
+        if (sim && active) {
+          setDevSimState(sim.state);
+          setDevRefundStatus(sim.refundStatus);
+        }
+      }
       setState(loaded);
       setPendingSyncCount(queue.length);
       setWasSessionRestored(loaded.activeJaap.count > 0 && !loaded.activeJaap.isCompleted);
@@ -159,7 +180,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     return () => {
       active = false;
     };
-  }, []);
+  }, [devSimEnabled]);
 
   useEffect(() => {
     if (!hydratedStorage) return;
@@ -453,57 +474,87 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     }));
   }, []);
 
-  // Auth lifecycle & cloud hydration
-  const hydrateAuthenticatedUser = useCallback(async (userId: string, email: string, fullName: string) => {
-    if (hydratingUserRef.current === userId) return;
-    hydratingUserRef.current = userId;
-    try {
-      const flushRes = await flushPendingJaapSessions(userId);
-      setPendingSyncCount(flushRes.remainingCount);
-
-      const cloud = await fetchCloudUserState(userId, email, fullName);
-      if (cloud.data) {
-        const cloudData = cloud.data;
-        const pendingLocal = await loadPendingJaapQueue();
-        setState((prev) => {
-          const mergedMap = new Map<string, JaapSessionRecord>();
-          cloudData.jaapHistory.forEach((rec) => mergedMap.set(rec.id, rec));
-          pendingLocal.forEach((rec) => mergedMap.set(rec.id, rec));
-          const mergedHistory = Array.from(mergedMap.values())
-            .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
-            .slice(0, 50);
-
-          return {
-            ...prev,
-            user: cloudData.profile,
-            selectedRashi: cloudData.profile.selectedRashi,
-            favoriteSlugs: cloudData.favoriteSlugs,
-            jaapHistory: mergedHistory,
-            reminderPrefs: cloudData.reminderPrefs,
-          };
-        });
-        setSyncNotice(
-          flushRes.syncedCount > 0
-            ? `ऑफ़लाइन सहेजे गए ${flushRes.syncedCount} जप सत्र क्लाउड से सिंक हुए।`
-            : null
-        );
-      } else if (cloud.error) {
-        setState((prev) => ({
-          ...prev,
-          user: {
-            id: userId,
-            fullName: fullName || 'साधक',
-            email,
-            preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
-            selectedRashi: prev.selectedRashi,
-          },
-        }));
-        setSyncNotice(cloud.error);
-      }
-    } finally {
-      hydratingUserRef.current = null;
+  // Auth lifecycle, profile & subscription hydration
+  const loadSubscriptionForUser = useCallback(async (userId: string, phone?: string | null) => {
+    setSubscriptionLoading(true);
+    const cached = await loadSubscriptionCache(userId);
+    if (cached) {
+      setRealSubscription(cached);
     }
+    const res = await fetchUserSubscription(userId, phone);
+    if (res.subscription) {
+      setRealSubscription(res.subscription);
+      void saveSubscriptionCache(res.subscription);
+    } else if (!cached) {
+      setRealSubscription(null);
+    }
+    setSubscriptionLoading(false);
   }, []);
+
+  const hydrateAuthenticatedUser = useCallback(
+    async (userId: string, email: string, phoneNumber: string, fullName: string) => {
+      if (hydratingUserRef.current === userId) return;
+      hydratingUserRef.current = userId;
+      try {
+        const flushRes = await flushPendingJaapSessions(userId);
+        setPendingSyncCount(flushRes.remainingCount);
+
+        const [cloud] = await Promise.all([
+          fetchCloudUserState(userId, email, phoneNumber, fullName),
+          loadSubscriptionForUser(userId, phoneNumber),
+        ]);
+
+        if (cloud.data) {
+          const cloudData = cloud.data;
+          const pendingLocal = await loadPendingJaapQueue();
+          setState((prev) => {
+            const mergedMap = new Map<string, JaapSessionRecord>();
+            cloudData.jaapHistory.forEach((rec) => mergedMap.set(rec.id, rec));
+            pendingLocal.forEach((rec) => mergedMap.set(rec.id, rec));
+            const mergedHistory = Array.from(mergedMap.values())
+              .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+              .slice(0, 50);
+
+            return {
+              ...prev,
+              user: cloudData.profile,
+              selectedRashi: cloudData.profile.selectedRashi,
+              favoriteSlugs: cloudData.favoriteSlugs,
+              jaapHistory: mergedHistory,
+              reminderPrefs: cloudData.reminderPrefs,
+            };
+          });
+          setSyncNotice(
+            flushRes.syncedCount > 0
+              ? `ऑफ़लाइन सहेजे गए ${flushRes.syncedCount} जप सत्र क्लाउड से सिंक हुए।`
+              : null
+          );
+        } else if (cloud.error) {
+          setState((prev) => ({
+            ...prev,
+            user: {
+              id: userId,
+              fullName: fullName || 'साधक',
+              email,
+              phoneNumber: phoneNumber || undefined,
+              preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
+              selectedRashi: prev.selectedRashi,
+            },
+          }));
+          setSyncNotice(cloud.error);
+        }
+      } finally {
+        hydratingUserRef.current = null;
+      }
+    },
+    [loadSubscriptionForUser]
+  );
+
+  const refreshSubscription = useCallback(async () => {
+    const current = stateRef.current.user;
+    if (!current) return;
+    await loadSubscriptionForUser(current.id, current.phoneNumber ?? null);
+  }, [loadSubscriptionForUser]);
 
   const refreshUserFromCloud = useCallback(async () => {
     const session = await getCurrentSession();
@@ -512,7 +563,12 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
         typeof session.user.user_metadata?.full_name === 'string'
           ? session.user.user_metadata.full_name
           : 'साधक';
-      await hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+      await hydrateAuthenticatedUser(
+        session.user.id,
+        session.user.email ?? '',
+        session.user.phone ?? '',
+        metaName
+      );
     }
   }, [hydrateAuthenticatedUser]);
 
@@ -526,9 +582,15 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
           typeof session.user.user_metadata?.full_name === 'string'
             ? session.user.user_metadata.full_name
             : 'साधक';
-        await hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+        await hydrateAuthenticatedUser(
+          session.user.id,
+          session.user.email ?? '',
+          session.user.phone ?? '',
+          metaName
+        );
       } else {
         setState((prev) => (prev.user ? { ...prev, user: null } : prev));
+        setRealSubscription(null);
       }
       if (active) setAuthLoading(false);
     });
@@ -543,9 +605,17 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
           typeof session.user.user_metadata?.full_name === 'string'
             ? session.user.user_metadata.full_name
             : 'साधक';
-        void hydrateAuthenticatedUser(session.user.id, session.user.email ?? '', metaName);
+        void hydrateAuthenticatedUser(
+          session.user.id,
+          session.user.email ?? '',
+          session.user.phone ?? '',
+          metaName
+        );
       } else {
         setState((prev) => ({ ...prev, user: null }));
+        setRealSubscription(null);
+        setHasSkippedPaywall(false);
+        void saveSubscriptionCache(null);
         setSyncNotice(null);
       }
       setAuthLoading(false);
@@ -581,8 +651,30 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   const logoutSession = useCallback(async () => {
     await logoutUser();
     setState((prev) => ({ ...prev, user: null }));
+    setRealSubscription(null);
+    setHasSkippedPaywall(false);
+    if (devSimEnabled) {
+      setDevSimState('real');
+      void saveDevSimulationCache({ state: 'real', refundStatus: 'processed' });
+    }
+    void saveSubscriptionCache(null);
     setSyncNotice(null);
-  }, []);
+  }, [devSimEnabled]);
+
+  const setDevSimulation = useCallback(
+    (next: DevSubscriptionSimulationState, refundStatus?: AuthRefundStatus) => {
+      if (!devSimEnabled) return;
+      const nextRefund = refundStatus ?? devRefundStatus;
+      setDevSimState(next);
+      if (refundStatus) setDevRefundStatus(refundStatus);
+      setHasSkippedPaywall(false);
+      void saveDevSimulationCache({ state: next, refundStatus: nextRefund });
+    },
+    [devRefundStatus, devSimEnabled]
+  );
+
+  const skipPaywallForSession = useCallback(() => setHasSkippedPaywall(true), []);
+  const resetPaywallSkip = useCallback(() => setHasSkippedPaywall(false), []);
 
   const updatePreferences = useCallback(
     (prefs: { fullName?: string; preferredLanguage?: 'hi' | 'en'; selectedRashi?: RashiKey }) => {
@@ -599,7 +691,11 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
           : null,
       }));
       if (state.user) {
-        void syncProfileAndPreferences(state.user.id, state.user.email, prefs);
+        void syncProfileAndPreferences(
+          state.user.id,
+          { email: state.user.email, phoneNumber: state.user.phoneNumber },
+          prefs
+        );
       }
     },
     [state.user]
@@ -613,7 +709,11 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
         user: prev.user ? { ...prev.user, selectedRashi: rashi } : null,
       }));
       if (state.user) {
-        void syncProfileAndPreferences(state.user.id, state.user.email, { selectedRashi: rashi });
+        void syncProfileAndPreferences(
+          state.user.id,
+          { email: state.user.email, phoneNumber: state.user.phoneNumber },
+          { selectedRashi: rashi }
+        );
       }
     },
     [state.user]
@@ -860,11 +960,15 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       setState((prev) => ({ ...prev, reminderPrefs: nextPrefs }));
 
       if (state.user) {
-        void syncProfileAndPreferences(state.user.id, state.user.email, {
-          dailyPoojaEnabled: nextPrefs.dailyPoojaEnabled,
-          dailyMantraEnabled: nextPrefs.dailyMantraEnabled,
-          preferredTime: nextPrefs.preferredTime,
-        });
+        void syncProfileAndPreferences(
+          state.user.id,
+          { email: state.user.email, phoneNumber: state.user.phoneNumber },
+          {
+            dailyPoojaEnabled: nextPrefs.dailyPoojaEnabled,
+            dailyMantraEnabled: nextPrefs.dailyMantraEnabled,
+            preferredTime: nextPrefs.preferredTime,
+          }
+        );
       }
 
       const scheduleRes = await syncDailyReminderSchedules(nextPrefs);
@@ -873,14 +977,52 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     [state.reminderPrefs, state.user]
   );
 
+  const effectiveUser = useMemo<DemoUser | null>(() => {
+    if (devSimEnabled && devSimState === 'unauthenticated') {
+      return null;
+    }
+    if (state.user) return state.user;
+    if (devSimEnabled && devSimState !== 'real') {
+      return {
+        id: 'dev-sim-user',
+        fullName: 'QA साधक (Dev Simulation)',
+        email: '',
+        phoneNumber: '+919876543210',
+        preferredLanguage: 'hi',
+        selectedRashi: state.selectedRashi,
+      };
+    }
+    return null;
+  }, [devSimEnabled, devSimState, state.selectedRashi, state.user]);
+
+  const effectiveSubscription = useMemo<SubscriptionRecord | null>(() => {
+    if (!devSimEnabled || devSimState === 'real') return realSubscription;
+    if (devSimState === 'unauthenticated') return null;
+    return buildSimulatedSubscription({
+      userId: effectiveUser?.id ?? 'dev-sim-user',
+      phoneNumber: effectiveUser?.phoneNumber ?? '+919876543210',
+      status: devSimState,
+      refundStatus: devRefundStatus,
+    });
+  }, [devRefundStatus, devSimEnabled, devSimState, effectiveUser?.id, effectiveUser?.phoneNumber, realSubscription]);
+
+  const hasPremiumAccess = useMemo(
+    () => Boolean(effectiveUser && hasActiveSubscriptionAccess(effectiveSubscription)),
+    [effectiveSubscription, effectiveUser]
+  );
+
   const openFullPlayer = useCallback(() => setIsFullPlayerOpen(true), []);
   const closeFullPlayer = useCallback(() => setIsFullPlayerOpen(false), []);
   const isFavorite = useCallback((slug: string) => state.favoriteSlugs.includes(slug), [state.favoriteSlugs]);
 
   const contextValue = useMemo<MobileStateContextValue>(
     () => ({
-      user: state.user,
+      user: effectiveUser,
       authLoading,
+      subscription: effectiveSubscription,
+      subscriptionLoading,
+      hasPremiumAccess,
+      hasSkippedPaywall,
       isOffline,
       syncNotice,
       pendingSyncCount,
@@ -905,11 +1047,16 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       playbackRate: state.musicPrefs.playbackRate,
       isFullPlayerOpen,
       reminderPrefs: state.reminderPrefs,
-      authDeepLinkStatus,
-      setAuthDeepLinkStatus,
+      devSimEnabled,
+      devSimState,
+      devRefundStatus,
+      setDevSimulation,
+      skipPaywallForSession,
+      resetPaywallSkip,
       logoutSession,
       syncPendingNow,
       refreshUserFromCloud,
+      refreshSubscription,
       updatePreferences,
       setSelectedRashi,
       toggleFavorite,
@@ -946,7 +1093,12 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     }),
     [
       state,
+      effectiveUser,
       authLoading,
+      effectiveSubscription,
+      subscriptionLoading,
+      hasPremiumAccess,
+      hasSkippedPaywall,
       isOffline,
       syncNotice,
       pendingSyncCount,
@@ -958,10 +1110,16 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       playerStatus.currentTime,
       playerStatus.duration,
       isFullPlayerOpen,
-      authDeepLinkStatus,
+      devSimEnabled,
+      devSimState,
+      devRefundStatus,
+      setDevSimulation,
+      skipPaywallForSession,
+      resetPaywallSkip,
       logoutSession,
       syncPendingNow,
       refreshUserFromCloud,
+      refreshSubscription,
       updatePreferences,
       setSelectedRashi,
       toggleFavorite,
