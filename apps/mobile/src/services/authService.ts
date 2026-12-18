@@ -1,4 +1,5 @@
-import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
+import type { AuthChangeEvent, EmailOtpType, Session, User } from '@supabase/supabase-js';
+import { humanizeBackendError } from '../lib/errorMessages';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export interface AuthResult<T = void> {
@@ -17,7 +18,7 @@ function mapAuthError(message: string): string {
     return 'ईमेल या पासवर्ड सही नहीं है। कृपया पुनः जांचें।';
   }
   if (lower.includes('email not confirmed')) {
-    return 'कृपया पहले अपने ईमेल पर भेजे गए सत्यापन लिंक की पुष्टि करें (कस्टम SMTP सक्रिय होने पर ईमेल प्राप्त होगा)।';
+    return 'कृपया पहले अपने ईमेल पर भेजे गए सत्यापन लिंक की पुष्टि करें।';
   }
   if (lower.includes('user already registered') || lower.includes('already exists')) {
     return 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें।';
@@ -25,10 +26,7 @@ function mapAuthError(message: string): string {
   if (lower.includes('password should be at least')) {
     return 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।';
   }
-  if (lower.includes('rate limit') || lower.includes('too many requests')) {
-    return 'सुरक्षा सीमा के कारण कृपया कुछ देर बाद पुनः प्रयास करें।';
-  }
-  return `प्रमाणीकरण त्रुटि: ${message}`;
+  return humanizeBackendError(message, 'प्रमाणीकरण प्रक्रिया पूरी नहीं हो सकी। कृपया पुनः प्रयास करें।');
 }
 
 export async function registerWithEmail(payload: {
@@ -73,6 +71,26 @@ export async function registerWithEmail(payload: {
     message: needsEmailConfirmation
       ? 'खाता पंजीकृत हो गया। ईमेल सत्यापन लिंक (dainikmantra://auth) के लिए इनबॉक्स जांचें। (नोट: कस्टम SMTP उत्पादन से पूर्व कॉन्फ़िगर किया जाएगा।)'
       : 'आपका DainikMantra खाता बन गया और सत्र सक्रिय है।',
+  };
+}
+
+export async function resendConfirmationEmail(email: string): Promise<AuthResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: 'बैकएंड प्रमाणीकरण कॉन्फ़िगर नहीं है।' };
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail.includes('@')) {
+    return { ok: false, message: 'कृपया मान्य ईमेल पता दर्ज करें।' };
+  }
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+    options: { emailRedirectTo: MOBILE_AUTH_REDIRECT_URL },
+  });
+  if (error) return { ok: false, message: mapAuthError(error.message) };
+  return {
+    ok: true,
+    message: 'नया सत्यापन ईमेल भेजा गया है। कृपया अपना इनबॉक्स व स्पैम फ़ोल्डर जांचें।',
   };
 }
 
@@ -151,8 +169,8 @@ export interface DeepLinkSessionResult {
 }
 
 /**
- * Parses tokens or PKCE codes from `dainikmantra://auth` or `dainikmantra://reset-password`
- * deep links and initializes a verified Supabase Auth session inside SecureStore.
+ * Parses PKCE codes, OTP token hashes, implicit tokens, or error parameters from
+ * `dainikmantra://auth` / `dainikmantra://reset-password` deep links cleanly.
  */
 export async function applyAuthSessionFromDeepLink(rawUrl: string): Promise<DeepLinkSessionResult> {
   if (!isSupabaseConfigured || !supabase || !rawUrl) {
@@ -161,16 +179,30 @@ export async function applyAuthSessionFromDeepLink(rawUrl: string): Promise<Deep
 
   try {
     const parsed = new URL(rawUrl);
-    const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+    const hashRaw = parsed.hash.replace(/^#/, '');
+    const hashParams = new URLSearchParams(hashRaw);
     const queryParams = parsed.searchParams;
 
-    const code = queryParams.get('code');
-    const accessToken = hashParams.get('access_token') ?? queryParams.get('access_token');
-    const refreshToken = hashParams.get('refresh_token') ?? queryParams.get('refresh_token');
-    const linkType = hashParams.get('type') ?? queryParams.get('type') ?? '';
-    const isRecovery =
-      rawUrl.includes('reset-password') || linkType === 'recovery';
+    const getParam = (key: string): string | null =>
+      queryParams.get(key) ?? hashParams.get(key);
 
+    const errCode = getParam('error_code');
+    const errDesc = getParam('error_description') ?? getParam('error');
+    const linkType = (getParam('type') ?? '') as EmailOtpType | 'recovery' | '';
+    const isRecovery = rawUrl.includes('reset-password') || linkType === 'recovery';
+
+    if (errCode || errDesc) {
+      return {
+        handled: true,
+        type: isRecovery ? 'recovery' : 'auth',
+        error: humanizeBackendError(
+          `${errCode ?? ''} ${errDesc ?? ''}`,
+          'सत्यापन लिंक अमान्य या समाप्त हो चुका है। कृपया पुनः प्रयास करें।'
+        ),
+      };
+    }
+
+    const code = getParam('code');
     if (code) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
       if (error) {
@@ -179,6 +211,20 @@ export async function applyAuthSessionFromDeepLink(rawUrl: string): Promise<Deep
       return { handled: true, type: isRecovery ? 'recovery' : 'auth' };
     }
 
+    const tokenHash = getParam('token_hash');
+    if (tokenHash && linkType) {
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: linkType as EmailOtpType,
+      });
+      if (error) {
+        return { handled: true, type: isRecovery ? 'recovery' : 'auth', error: mapAuthError(error.message) };
+      }
+      return { handled: true, type: isRecovery ? 'recovery' : 'auth' };
+    }
+
+    const accessToken = getParam('access_token');
+    const refreshToken = getParam('refresh_token');
     if (accessToken && refreshToken) {
       const { error } = await supabase.auth.setSession({
         access_token: accessToken,
@@ -190,7 +236,22 @@ export async function applyAuthSessionFromDeepLink(rawUrl: string): Promise<Deep
       return { handled: true, type: isRecovery ? 'recovery' : 'auth' };
     }
 
-    return { handled: false, type: isRecovery ? 'recovery' : 'none' };
+    // Opened dainikmantra://auth without query/hash tokens (e.g., browser stripped fragment)
+    if (rawUrl.includes('auth') || rawUrl.includes('reset-password')) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        return { handled: true, type: isRecovery ? 'recovery' : 'auth' };
+      }
+      return {
+        handled: true,
+        type: isRecovery ? 'recovery' : 'auth',
+        error: isRecovery
+          ? 'पासवर्ड रीसेट टोकन प्राप्त नहीं हुआ। कृपया नया रीसेट लिंक मँगवाएँ।'
+          : 'ईमेल सत्यापन के बाद यदि स्वतः लॉगिन न हुआ हो, तो कृपया नीचे अपने ईमेल और पासवर्ड से लॉगिन करें।',
+      };
+    }
+
+    return { handled: false, type: 'none' };
   } catch {
     return { handled: false, type: 'none' };
   }

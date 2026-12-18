@@ -365,7 +365,7 @@ export default function HomeScreen() {
           style={COMMON_STYLES.card}
         >
           <View style={styles.sectionHeaderRow}>
-            <Text style={COMMON_STYLES.sectionTitle}>
+            <Text style={[COMMON_STYLES.sectionTitle, { flex: 1 }]}>
               दैनिक राशिफल — {myRashi.nameHindi} ({myRashi.symbol})
             </Text>
             <Ionicons name="chevron-forward" size={20} color={COLORS.secondary} />

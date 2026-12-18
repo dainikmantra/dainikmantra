@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +20,7 @@ import { COLORS, COMMON_STYLES, RADIUS } from '../src/lib/theme';
 import {
   loginWithEmail,
   registerWithEmail,
+  resendConfirmationEmail,
   sendPasswordResetEmail,
 } from '../src/services/authService';
 
@@ -25,13 +28,15 @@ type AuthMode = 'login' | 'register' | 'forgot';
 
 export default function AuthScreen() {
   const router = useRouter();
-  const { user } = useMobileState();
+  const { user, authDeepLinkStatus, setAuthDeepLinkStatus } = useMobileState();
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [showResend, setShowResend] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
     null
   );
@@ -42,8 +47,20 @@ export default function AuthScreen() {
     }
   }, [router, user]);
 
+  const handleResend = async () => {
+    if (!email.trim()) {
+      setFeedback({ type: 'error', message: 'कृपया पहले अपना पंजीकृत ईमेल पता दर्ज करें।' });
+      return;
+    }
+    setResending(true);
+    const res = await resendConfirmationEmail(email);
+    setResending(false);
+    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+  };
+
   const handleSubmit = async () => {
     setFeedback(null);
+    setAuthDeepLinkStatus({ processing: false, variant: null, message: null });
     if (!email.trim()) {
       setFeedback({ type: 'error', message: 'कृपया अपना ईमेल पता दर्ज करें।' });
       return;
@@ -61,6 +78,9 @@ export default function AuthScreen() {
       const res = await registerWithEmail({ fullName, email, password });
       setSubmitting(false);
       setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+      if (res.ok && res.needsEmailConfirmation) {
+        setShowResend(true);
+      }
       if (res.ok && res.data?.session) {
         router.replace('/(tabs)/profile');
       }
@@ -70,34 +90,61 @@ export default function AuthScreen() {
     const res = await loginWithEmail({ email, password });
     setSubmitting(false);
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+    if (!res.ok && res.message.includes('सत्यापन')) {
+      setShowResend(true);
+    }
     if (res.ok) {
       router.replace('/(tabs)/profile');
     }
   };
 
   return (
-    <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
-      <View style={COMMON_STYLES.card}>
-        <View style={{ alignItems: 'center', marginBottom: 16 }}>
-          <Image source={BRAND_LOGO_ASSET} style={styles.logo} resizeMode="contain" />
-          <Text style={COMMON_STYLES.sectionTitle}>
-            {mode === 'login' && 'साधक लॉगिन (Login)'}
-            {mode === 'register' && 'नया खाता बनाएँ (Signup)'}
-            {mode === 'forgot' && 'पासवर्ड रीसेट (Forgot Password)'}
-          </Text>
-          <Text style={[COMMON_STYLES.mutedText, { textAlign: 'center', marginTop: 4 }]}>
-            सुरक्षित Supabase सत्र (SecureStore) व डीप-लिंक (`dainikmantra://auth`) समर्थित
-          </Text>
-        </View>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        style={COMMON_STYLES.screen}
+        contentContainerStyle={COMMON_STYLES.contentContainer}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={COMMON_STYLES.card}>
+          <View style={{ alignItems: 'center', marginBottom: 16 }}>
+            <Image source={BRAND_LOGO_ASSET} style={styles.logo} resizeMode="contain" />
+            <Text style={COMMON_STYLES.sectionTitle}>
+              {mode === 'login' && 'साधक लॉगिन (Login)'}
+              {mode === 'register' && 'नया खाता बनाएँ (Signup)'}
+              {mode === 'forgot' && 'पासवर्ड रीसेट (Forgot Password)'}
+            </Text>
+            <Text style={[COMMON_STYLES.mutedText, { textAlign: 'center', marginTop: 4 }]}>
+              बिना लॉगिन भी आप सभी मंत्र, पूजा व जप काउंटर का उपयोग कर सकते हैं।
+            </Text>
+          </View>
 
-        <StateNotice
-          variant="info"
-          message={
-            isSupabaseConfigured
-              ? 'नोट: कस्टम SMTP कॉन्फ़िगरेशन उत्पादन से पूर्व लंबित है; बिना लॉगिन भी आप सभी मंत्र, पूजा व जप काउंटर का उपयोग कर सकते हैं।'
-              : 'Supabase पर्यावरण चर कॉन्फ़िगर नहीं हैं।'
-          }
-        />
+          {authDeepLinkStatus.processing && (
+            <View style={{ marginBottom: 12, alignItems: 'center', gap: 6 }}>
+              <ActivityIndicator color={COLORS.primary} />
+              <Text style={COMMON_STYLES.mutedText}>
+                {authDeepLinkStatus.message ?? 'सत्यापन लिंक जांचा जा रहा है...'}
+              </Text>
+            </View>
+          )}
+
+          {!authDeepLinkStatus.processing && authDeepLinkStatus.message && authDeepLinkStatus.variant && (
+            <View style={{ marginBottom: 12 }}>
+              <StateNotice
+                variant={authDeepLinkStatus.variant}
+                message={authDeepLinkStatus.message}
+              />
+            </View>
+          )}
+
+          {!isSupabaseConfigured && (
+            <StateNotice
+              variant="warning"
+              message="बैकएंड प्रमाणीकरण अभी उपलब्ध नहीं है। आप अतिथि मोड में साधना जारी रख सकते हैं।"
+            />
+          )}
 
         <View style={styles.modeRow}>
           <Pressable
@@ -165,51 +212,64 @@ export default function AuthScreen() {
             />
           )}
 
-          <Pressable
-            onPress={() => void handleSubmit()}
-            disabled={submitting}
-            style={[COMMON_STYLES.primaryBtn, submitting && { opacity: 0.7 }]}
-          >
-            {submitting && <ActivityIndicator color="#FFFFFF" size="small" />}
-            <Text style={COMMON_STYLES.primaryBtnText}>
-              {submitting
-                ? 'प्रक्रिया जारी...'
-                : mode === 'login'
-                  ? 'लॉगिन करें'
-                  : mode === 'register'
-                    ? 'खाता बनाएँ'
-                    : 'रीसेट लिंक भेजें'}
-            </Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.footerRow}>
-          {mode !== 'forgot' ? (
             <Pressable
-              onPress={() => {
-                setMode('forgot');
-                setFeedback(null);
-              }}
+              onPress={() => void handleSubmit()}
+              disabled={submitting}
+              style={[COMMON_STYLES.primaryBtn, submitting && { opacity: 0.7 }]}
             >
-              <Text style={styles.link}>पासवर्ड भूल गए?</Text>
+              {submitting && <ActivityIndicator color="#FFFFFF" size="small" />}
+              <Text style={COMMON_STYLES.primaryBtnText}>
+                {submitting
+                  ? 'प्रक्रिया जारी...'
+                  : mode === 'login'
+                    ? 'लॉगिन करें'
+                    : mode === 'register'
+                      ? 'खाता बनाएँ'
+                      : 'रीसेट लिंक भेजें'}
+              </Text>
             </Pressable>
-          ) : (
-            <Pressable
-              onPress={() => {
-                setMode('login');
-                setFeedback(null);
-              }}
-            >
-              <Text style={styles.link}>लॉगिन पर वापस जाएँ</Text>
-            </Pressable>
-          )}
 
-          <Pressable onPress={() => router.replace('/(tabs)/jaap')}>
-            <Text style={COMMON_STYLES.mutedText}>अतिथि रूप में जप जारी रखें →</Text>
-          </Pressable>
+            {showResend && mode !== 'forgot' && (
+              <Pressable
+                onPress={() => void handleResend()}
+                disabled={resending}
+                style={[COMMON_STYLES.outlineBtn, resending && { opacity: 0.7 }]}
+              >
+                <Text style={COMMON_STYLES.outlineBtnText}>
+                  {resending ? 'ईमेल भेजा जा रहा है...' : 'सत्यापन ईमेल पुनः भेजें'}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+
+          <View style={styles.footerRow}>
+            {mode !== 'forgot' ? (
+              <Pressable
+                onPress={() => {
+                  setMode('forgot');
+                  setFeedback(null);
+                }}
+              >
+                <Text style={styles.link}>पासवर्ड भूल गए?</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => {
+                  setMode('login');
+                  setFeedback(null);
+                }}
+              >
+                <Text style={styles.link}>लॉगिन पर वापस जाएँ</Text>
+              </Pressable>
+            )}
+
+            <Pressable onPress={() => router.replace('/(tabs)/jaap')}>
+              <Text style={COMMON_STYLES.mutedText}>अतिथि रूप में जप जारी रखें →</Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

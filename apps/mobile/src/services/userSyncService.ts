@@ -6,6 +6,7 @@ import {
   type ReminderPreferences,
 } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { humanizeBackendError } from '../lib/errorMessages';
 import {
   enqueuePendingJaapSession,
   loadPendingJaapQueue,
@@ -46,7 +47,7 @@ export async function fetchCloudUserState(
     ]);
 
     const firstError = profileRes.error ?? prefsRes.error ?? favRes.error ?? jaapRes.error;
-    if (firstError) return { data: null, error: firstError.message };
+    if (firstError) return { data: null, error: humanizeBackendError(firstError.message) };
 
     const profileRow = profileRes.data;
     const prefsRow = prefsRes.data;
@@ -100,7 +101,7 @@ export async function fetchCloudUserState(
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : 'प्रोफ़ाइल लोड त्रुटि',
+      error: humanizeBackendError(err, 'प्रोफ़ाइल लोड नहीं हो सकी। स्थानीय डेटा सक्रिय है।'),
     };
   }
 }
@@ -136,7 +137,7 @@ export async function syncProfileAndPreferences(
       const { error } = await supabase
         .from('profiles')
         .upsert(profileUpdate, { onConflict: 'id' });
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: humanizeBackendError(error.message) };
     }
 
     const prefUpdate: {
@@ -170,10 +171,10 @@ export async function syncProfileAndPreferences(
     const { error: prefErr } = await supabase
       .from('user_preferences')
       .upsert(prefUpdate, { onConflict: 'user_id' });
-    if (prefErr) return { ok: false, error: prefErr.message };
+    if (prefErr) return { ok: false, error: humanizeBackendError(prefErr.message) };
     return { ok: true, error: null };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'सिंक त्रुटि' };
+    return { ok: false, error: humanizeBackendError(err, 'प्राथमिकता सिंक नहीं हो सकी।') };
   }
 }
 
@@ -192,7 +193,10 @@ export async function syncFavouriteMantra(
       .eq('slug', mantraSlug)
       .maybeSingle();
     if (lookupErr || !mantraRow) {
-      return { ok: false, error: lookupErr?.message ?? 'मंत्र डेटाबेस में नहीं मिला।' };
+      return {
+        ok: false,
+        error: lookupErr ? humanizeBackendError(lookupErr.message) : 'मंत्र डेटाबेस में नहीं मिला।',
+      };
     }
     if (shouldBeFavorite) {
       const { error } = await supabase
@@ -201,17 +205,17 @@ export async function syncFavouriteMantra(
           { user_id: userId, mantra_id: mantraRow.id },
           { onConflict: 'user_id,mantra_id', ignoreDuplicates: true }
         );
-      return { ok: !error, error: error?.message ?? null };
+      return { ok: !error, error: error ? humanizeBackendError(error.message) : null };
     } else {
       const { error } = await supabase
         .from('user_favourites')
         .delete()
         .eq('user_id', userId)
         .eq('mantra_id', mantraRow.id);
-      return { ok: !error, error: error?.message ?? null };
+      return { ok: !error, error: error ? humanizeBackendError(error.message) : null };
     }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'पसंदीदा सिंक त्रुटि' };
+    return { ok: false, error: humanizeBackendError(err, 'पसंदीदा मंत्र सहेजने में अस्थायी समस्या हुई।') };
   }
 }
 
@@ -250,14 +254,14 @@ export async function syncJaapSessionToCloud(
 
     if (error) {
       await enqueuePendingJaapSession(session);
-      return { ok: false, error: error.message };
+      return { ok: false, error: 'ऑफ़लाइन — जप सत्र स्थानीय कतार में सुरक्षित है।' };
     }
     return { ok: true, error: null };
   } catch (err) {
     await enqueuePendingJaapSession(session);
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'ऑफ़लाइन — सत्र स्थानीय कतार में सुरक्षित है।',
+      error: humanizeBackendError(err, 'ऑफ़लाइन — जप सत्र स्थानीय कतार में सुरक्षित है।'),
     };
   }
 }

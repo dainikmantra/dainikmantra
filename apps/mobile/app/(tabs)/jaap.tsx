@@ -112,7 +112,10 @@ export default function JaapScreen() {
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
       <BrandHeader title="मंत्र जप काउंटर" showMusicShortcut />
-      <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
+      <ScrollView
+        contentContainerStyle={COMMON_STYLES.contentContainer}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.statusRow}>
           <View style={COMMON_STYLES.badge}>
             <Text style={COMMON_STYLES.badgeText}>

@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Asset } from 'expo-asset';
 import { resolveMediaUrl, type AudioItem } from '@dainikmantra/shared';
+import { humanizeBackendError } from '../lib/errorMessages';
 import { resolveMobileAudioSource } from '../lib/mediaAssets';
 
 /**
@@ -63,7 +64,7 @@ export async function downloadAndSaveMobileAudio(
   } catch (err) {
     return {
       ok: false,
-      message: `ऑडियो सहेजने में त्रुटि: ${err instanceof Error ? err.message : 'नेटवर्क त्रुटि'}`,
+      message: humanizeBackendError(err, 'ऑडियो फ़ाइल सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।'),
     };
   }
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
@@ -21,6 +21,12 @@ export default function MantraDetailsScreen() {
   const deity = getDeityById(mantra.deityId);
   const poojaGuide = getPoojaGuideByDeityId(mantra.deityId);
   const favored = isFavorite(mantra.slug);
+
+  const handleShareMantra = () => {
+    void Share.share({
+      message: `${mantra.titleHindi}\n\n${mantra.sanskritDevanagari}\n\nउच्चारण: ${mantra.hindiPronunciation}\nअर्थ: ${mantra.hindiMeaning}\n\n— DainikMantra (हर दिन, हर मंत्र, हर आस्था)`,
+    }).catch(() => {});
+  };
 
   return (
     <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
@@ -134,15 +140,24 @@ export default function MantraDetailsScreen() {
             </Text>
           </Pressable>
 
-          {poojaGuide && deity && (
-            <Pressable
-              onPress={() => router.push(`/deities/${deity.slug}`)}
-              style={[COMMON_STYLES.softBtn, { flex: 1 }]}
-            >
-              <Text style={styles.linkText}>{deity.nameHindi} पूजा विधि</Text>
-            </Pressable>
-          )}
+          <Pressable
+            onPress={handleShareMantra}
+            style={[COMMON_STYLES.softBtn, { paddingHorizontal: 14 }]}
+            accessibilityLabel="मंत्र साझा करें"
+          >
+            <Ionicons name="share-social-outline" size={18} color={COLORS.secondary} />
+            <Text style={styles.linkText}>साझा करें</Text>
+          </Pressable>
         </View>
+
+        {poojaGuide && deity && (
+          <Pressable
+            onPress={() => router.push(`/deities/${deity.slug}`)}
+            style={COMMON_STYLES.softBtn}
+          >
+            <Text style={styles.linkText}>{deity.nameHindi} पूजा विधि व संपूर्ण परिचय →</Text>
+          </Pressable>
+        )}
       </View>
     </ScrollView>
   );

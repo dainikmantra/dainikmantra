@@ -43,6 +43,9 @@
             {
               "scheme": "dainikmantra",
               "host": "reset-password"
+            },
+            {
+              "scheme": "dainikmantra"
             }
           ],
           "category": [
@@ -51,7 +54,7 @@
           ]
         }
       ],
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": false
     },
     "plugins": [
       "expo-router",

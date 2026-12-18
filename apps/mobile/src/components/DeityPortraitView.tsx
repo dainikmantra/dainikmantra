@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -20,7 +20,7 @@ interface DeityPortraitViewProps {
   showDisclosure?: boolean;
 }
 
-export function DeityPortraitView({
+export const DeityPortraitView = memo(function DeityPortraitView({
   deityId,
   theme,
   deityNameHindi,
@@ -34,6 +34,10 @@ export function DeityPortraitView({
   const darshan = selectDailyDeityImage(resolvedId, { collection: darshanImages });
   const meta = getDeityImageMeta(theme);
   const [errored, setErrored] = useState(false);
+
+  useEffect(() => {
+    setErrored(false);
+  }, [resolvedId, darshan.image?.storagePath]);
 
   const source = !errored ? resolveMobileImageSource(darshan.image?.storagePath) : null;
 
@@ -73,7 +77,7 @@ export function DeityPortraitView({
       )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   frame: {

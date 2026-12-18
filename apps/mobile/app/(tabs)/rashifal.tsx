@@ -31,6 +31,7 @@ export default function RashifalScreen() {
   const [selectedDateIst, setSelectedDateIst] = useState(ist.isoDateIst);
   const [cloudRecord, setCloudRecord] = useState<DailyHoroscopeRecord | null>(null);
   const [availableDates, setAvailableDates] = useState<string[]>([]);
+  const [cloudNotice, setCloudNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -41,9 +42,11 @@ export default function RashifalScreen() {
       if (res.source === 'supabase') {
         setCloudRecord(res.record);
         setAvailableDates(res.availableDates);
+        setCloudNotice(null);
       } else {
         setCloudRecord(null);
         setAvailableDates([]);
+        setCloudNotice(res.errorMessage);
       }
       setLoading(false);
     });
@@ -73,6 +76,8 @@ export default function RashifalScreen() {
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
       <BrandHeader title="दैनिक राशिफल (12 राशियाँ)" showMusicShortcut />
       <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
+        {cloudNotice && <StateNotice variant="warning" message={cloudNotice} />}
+
         {/* Date Navigation */}
         <View style={[COMMON_STYLES.card, styles.dateBar]}>
           <Pressable

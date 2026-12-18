@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import NetInfo from '@react-native-community/netinfo';
@@ -40,6 +40,12 @@ import {
 
 export type AudioPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'unavailable' | 'error';
 
+export interface AuthDeepLinkStatus {
+  processing: boolean;
+  variant: 'info' | 'success' | 'error' | null;
+  message: string | null;
+}
+
 interface MobileStateContextValue {
   user: DemoUser | null;
   authLoading: boolean;
@@ -67,6 +73,8 @@ interface MobileStateContextValue {
   playbackRate: number;
   isFullPlayerOpen: boolean;
   reminderPrefs: ReminderPreferences;
+  authDeepLinkStatus: AuthDeepLinkStatus;
+  setAuthDeepLinkStatus: (next: AuthDeepLinkStatus) => void;
   logoutSession: () => Promise<void>;
   syncPendingNow: () => Promise<void>;
   refreshUserFromCloud: () => Promise<void>;
@@ -125,8 +133,17 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   const [audioStatusOverride, setAudioStatusOverride] = useState<AudioPlaybackStatus | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [isFullPlayerOpen, setIsFullPlayerOpen] = useState(false);
+  const [authDeepLinkStatus, setAuthDeepLinkStatus] = useState<AuthDeepLinkStatus>({
+    processing: false,
+    variant: null,
+    message: null,
+  });
+  const stateRef = useRef<MobilePersistedState>(DEFAULT_MOBILE_STATE);
+  stateRef.current = state;
   const lastTapAtRef = useRef<number>(0);
   const handledFinishRef = useRef<boolean>(false);
+  const initialSessionDoneRef = useRef<boolean>(false);
+  const hydratingUserRef = useRef<string | null>(null);
 
   // Load persisted mobile AsyncStorage state on launch
   useEffect(() => {
@@ -438,47 +455,53 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
 
   // Auth lifecycle & cloud hydration
   const hydrateAuthenticatedUser = useCallback(async (userId: string, email: string, fullName: string) => {
-    const flushRes = await flushPendingJaapSessions(userId);
-    setPendingSyncCount(flushRes.remainingCount);
+    if (hydratingUserRef.current === userId) return;
+    hydratingUserRef.current = userId;
+    try {
+      const flushRes = await flushPendingJaapSessions(userId);
+      setPendingSyncCount(flushRes.remainingCount);
 
-    const cloud = await fetchCloudUserState(userId, email, fullName);
-    if (cloud.data) {
-      const cloudData = cloud.data;
-      const pendingLocal = await loadPendingJaapQueue();
-      setState((prev) => {
-        const mergedMap = new Map<string, JaapSessionRecord>();
-        cloudData.jaapHistory.forEach((rec) => mergedMap.set(rec.id, rec));
-        pendingLocal.forEach((rec) => mergedMap.set(rec.id, rec));
-        const mergedHistory = Array.from(mergedMap.values())
-          .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
-          .slice(0, 50);
+      const cloud = await fetchCloudUserState(userId, email, fullName);
+      if (cloud.data) {
+        const cloudData = cloud.data;
+        const pendingLocal = await loadPendingJaapQueue();
+        setState((prev) => {
+          const mergedMap = new Map<string, JaapSessionRecord>();
+          cloudData.jaapHistory.forEach((rec) => mergedMap.set(rec.id, rec));
+          pendingLocal.forEach((rec) => mergedMap.set(rec.id, rec));
+          const mergedHistory = Array.from(mergedMap.values())
+            .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+            .slice(0, 50);
 
-        return {
+          return {
+            ...prev,
+            user: cloudData.profile,
+            selectedRashi: cloudData.profile.selectedRashi,
+            favoriteSlugs: cloudData.favoriteSlugs,
+            jaapHistory: mergedHistory,
+            reminderPrefs: cloudData.reminderPrefs,
+          };
+        });
+        setSyncNotice(
+          flushRes.syncedCount > 0
+            ? `ऑफ़लाइन सहेजे गए ${flushRes.syncedCount} जप सत्र क्लाउड से सिंक हुए।`
+            : null
+        );
+      } else if (cloud.error) {
+        setState((prev) => ({
           ...prev,
-          user: cloudData.profile,
-          selectedRashi: cloudData.profile.selectedRashi,
-          favoriteSlugs: cloudData.favoriteSlugs,
-          jaapHistory: mergedHistory,
-          reminderPrefs: cloudData.reminderPrefs,
-        };
-      });
-      setSyncNotice(
-        flushRes.syncedCount > 0
-          ? `ऑफ़लाइन सहेजे गए ${flushRes.syncedCount} जप सत्र क्लाउड से सिंक हुए।`
-          : null
-      );
-    } else if (cloud.error) {
-      setState((prev) => ({
-        ...prev,
-        user: {
-          id: userId,
-          fullName: fullName || 'साधक',
-          email,
-          preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
-          selectedRashi: prev.selectedRashi,
-        },
-      }));
-      setSyncNotice(`क्लाउड प्रोफ़ाइल सिंक समस्या: ${cloud.error}`);
+          user: {
+            id: userId,
+            fullName: fullName || 'साधक',
+            email,
+            preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
+            selectedRashi: prev.selectedRashi,
+          },
+        }));
+        setSyncNotice(cloud.error);
+      }
+    } finally {
+      hydratingUserRef.current = null;
     }
   }, []);
 
@@ -497,6 +520,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     let active = true;
     void getCurrentSession().then(async (session) => {
       if (!active) return;
+      initialSessionDoneRef.current = true;
       if (session?.user) {
         const metaName =
           typeof session.user.user_metadata?.full_name === 'string'
@@ -509,8 +533,11 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       if (active) setAuthLoading(false);
     });
 
-    const unsub = subscribeAuthStateChange((_event, session) => {
+    const unsub = subscribeAuthStateChange((event, session) => {
       if (!active) return;
+      if (event === 'INITIAL_SESSION' && initialSessionDoneRef.current) {
+        return;
+      }
       if (session?.user) {
         const metaName =
           typeof session.user.user_metadata?.full_name === 'string'
@@ -531,24 +558,25 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   }, [hydrateAuthenticatedUser]);
 
   const syncPendingNow = useCallback(async () => {
-    if (!state.user) return;
-    const res = await flushPendingJaapSessions(state.user.id);
+    const currentUser = stateRef.current.user;
+    if (!currentUser) return;
+    const res = await flushPendingJaapSessions(currentUser.id);
     setPendingSyncCount(res.remainingCount);
     if (res.syncedCount > 0) {
       setSyncNotice(`ऑफ़लाइन सहेजे गए ${res.syncedCount} जप सत्र क्लाउड पर सहेजे गए।`);
     }
-  }, [state.user]);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((netState) => {
       const offline = netState.isConnected === false;
       setIsOffline(offline);
-      if (!offline && state.user) {
+      if (!offline && stateRef.current.user) {
         void syncPendingNow();
       }
     });
     return () => unsubscribe();
-  }, [state.user, syncPendingNow]);
+  }, [syncPendingNow]);
 
   const logoutSession = useCallback(async () => {
     await logoutUser();
@@ -606,8 +634,6 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     },
     [state.favoriteSlugs, state.user]
   );
-
-  const isFavorite = (slug: string) => state.favoriteSlugs.includes(slug);
 
   // Jaap counter operations
   const computeTotalElapsed = (jaap: ActiveJaapState, nowMs: number): number => {
@@ -676,22 +702,23 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       const nowMs = Date.now();
       if (nowMs - lastTapAtRef.current < DEBOUNCE_MS) return false;
       lastTapAtRef.current = nowMs;
-      if (state.activeJaap.isPaused) return false;
+      const snap = stateRef.current;
+      if (snap.activeJaap.isPaused) return false;
 
       const { isoDateIst } = getIstDateContext(new Date(nowMs));
-      const willComplete = state.activeJaap.count + 1 === state.activeJaap.target;
+      const willComplete = snap.activeJaap.count + 1 === snap.activeJaap.target;
       const completedRecord: JaapSessionRecord | null = willComplete
         ? {
             id: `jaap-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
-            mantraSlug: state.activeJaap.mantraSlug,
+            mantraSlug: snap.activeJaap.mantraSlug,
             mantraTitleHindi,
-            targetCount: state.activeJaap.target,
-            completedCount: state.activeJaap.count + 1,
+            targetCount: snap.activeJaap.target,
+            completedCount: snap.activeJaap.count + 1,
             status: 'completed',
             durationSeconds: Math.max(
               1,
               computeTotalElapsed(
-                { ...state.activeJaap, lastResumedAtMs: state.activeJaap.lastResumedAtMs ?? nowMs },
+                { ...snap.activeJaap, lastResumedAtMs: snap.activeJaap.lastResumedAtMs ?? nowMs },
                 nowMs
               )
             ),
@@ -700,7 +727,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
           }
         : null;
 
-      if (state.vibrationEnabled) {
+      if (snap.vibrationEnabled) {
         if (willComplete) {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         } else {
@@ -738,12 +765,12 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
         };
       });
 
-      if (completedRecord && state.user) {
-        void syncJaapSessionToCloud(state.user.id, completedRecord).then(async (res) => {
+      if (completedRecord && snap.user) {
+        void syncJaapSessionToCloud(snap.user.id, completedRecord).then(async (res) => {
           const q = await loadPendingJaapQueue();
           setPendingSyncCount(q.length);
           if (!res.ok && res.error) {
-            setSyncNotice(`जप सत्र ऑफ़लाइन कतार में सुरक्षित: ${res.error}`);
+            setSyncNotice(res.error);
           } else {
             setSyncNotice(null);
           }
@@ -753,7 +780,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       setWasSessionRestored(false);
       return true;
     },
-    [state.activeJaap, state.user, state.vibrationEnabled]
+    []
   );
 
   const undoJaap = useCallback(() => {
@@ -846,76 +873,131 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     [state.reminderPrefs, state.user]
   );
 
-  return (
-    <MobileStateContext.Provider
-      value={{
-        user: state.user,
-        authLoading,
-        isOffline,
-        syncNotice,
-        pendingSyncCount,
-        selectedRashi: state.selectedRashi,
-        favoriteSlugs: state.favoriteSlugs,
-        favoriteAudioIds: state.favoriteAudioIds,
-        recentAudioPlays: state.recentAudioPlays,
-        userPlaylists: state.userPlaylists,
-        jaapHistory: state.jaapHistory,
-        activeJaap: state.activeJaap,
-        wasSessionRestored,
-        vibrationEnabled: state.vibrationEnabled,
-        activeTrackId,
-        activeAudioItem,
-        audioStatus,
-        audioError,
-        audioCurrentTime: playerStatus.currentTime || 0,
-        audioDuration: playerStatus.duration || activeAudioItem?.durationSeconds || 0,
-        musicVolume: state.musicPrefs.volume,
-        repeatMode: state.musicPrefs.repeatMode,
-        shuffleOn: state.musicPrefs.shuffleOn,
-        playbackRate: state.musicPrefs.playbackRate,
-        isFullPlayerOpen,
-        reminderPrefs: state.reminderPrefs,
-        logoutSession,
-        syncPendingNow,
-        refreshUserFromCloud,
-        updatePreferences,
-        setSelectedRashi,
-        toggleFavorite,
-        isFavorite,
-        toggleFavoriteAudio,
-        isFavoriteAudio,
-        createPlaylist,
-        addAudioToPlaylist,
-        removeAudioFromPlaylist,
-        setActiveJaapMantra,
-        setActiveJaapTarget,
-        incrementJaap,
-        undoJaap,
-        resetJaap,
-        pauseJaap,
-        resumeJaap,
-        startFreshJaapRound,
-        toggleVibration,
-        dismissRestoredNotice,
-        selectTrack,
-        toggleMusicPlay,
-        playNextTrack,
-        playPrevTrack,
-        seekMusic,
-        setMusicVolume,
-        cycleRepeatMode,
-        toggleShuffle,
-        setPlaybackRate,
-        openFullPlayer: () => setIsFullPlayerOpen(true),
-        closeFullPlayer: () => setIsFullPlayerOpen(false),
-        stopMusic,
-        downloadAudioTrack: downloadAndSaveMobileAudio,
-        updateReminderPrefs,
-      }}
-    >
-      {children}
-    </MobileStateContext.Provider>
+  const openFullPlayer = useCallback(() => setIsFullPlayerOpen(true), []);
+  const closeFullPlayer = useCallback(() => setIsFullPlayerOpen(false), []);
+  const isFavorite = useCallback((slug: string) => state.favoriteSlugs.includes(slug), [state.favoriteSlugs]);
+
+  const contextValue = useMemo<MobileStateContextValue>(
+    () => ({
+      user: state.user,
+      authLoading,
+      isOffline,
+      syncNotice,
+      pendingSyncCount,
+      selectedRashi: state.selectedRashi,
+      favoriteSlugs: state.favoriteSlugs,
+      favoriteAudioIds: state.favoriteAudioIds,
+      recentAudioPlays: state.recentAudioPlays,
+      userPlaylists: state.userPlaylists,
+      jaapHistory: state.jaapHistory,
+      activeJaap: state.activeJaap,
+      wasSessionRestored,
+      vibrationEnabled: state.vibrationEnabled,
+      activeTrackId,
+      activeAudioItem,
+      audioStatus,
+      audioError,
+      audioCurrentTime: playerStatus.currentTime || 0,
+      audioDuration: playerStatus.duration || activeAudioItem?.durationSeconds || 0,
+      musicVolume: state.musicPrefs.volume,
+      repeatMode: state.musicPrefs.repeatMode,
+      shuffleOn: state.musicPrefs.shuffleOn,
+      playbackRate: state.musicPrefs.playbackRate,
+      isFullPlayerOpen,
+      reminderPrefs: state.reminderPrefs,
+      authDeepLinkStatus,
+      setAuthDeepLinkStatus,
+      logoutSession,
+      syncPendingNow,
+      refreshUserFromCloud,
+      updatePreferences,
+      setSelectedRashi,
+      toggleFavorite,
+      isFavorite,
+      toggleFavoriteAudio,
+      isFavoriteAudio,
+      createPlaylist,
+      addAudioToPlaylist,
+      removeAudioFromPlaylist,
+      setActiveJaapMantra,
+      setActiveJaapTarget,
+      incrementJaap,
+      undoJaap,
+      resetJaap,
+      pauseJaap,
+      resumeJaap,
+      startFreshJaapRound,
+      toggleVibration,
+      dismissRestoredNotice,
+      selectTrack,
+      toggleMusicPlay,
+      playNextTrack,
+      playPrevTrack,
+      seekMusic,
+      setMusicVolume,
+      cycleRepeatMode,
+      toggleShuffle,
+      setPlaybackRate,
+      openFullPlayer,
+      closeFullPlayer,
+      stopMusic,
+      downloadAudioTrack: downloadAndSaveMobileAudio,
+      updateReminderPrefs,
+    }),
+    [
+      state,
+      authLoading,
+      isOffline,
+      syncNotice,
+      pendingSyncCount,
+      wasSessionRestored,
+      activeTrackId,
+      activeAudioItem,
+      audioStatus,
+      audioError,
+      playerStatus.currentTime,
+      playerStatus.duration,
+      isFullPlayerOpen,
+      authDeepLinkStatus,
+      logoutSession,
+      syncPendingNow,
+      refreshUserFromCloud,
+      updatePreferences,
+      setSelectedRashi,
+      toggleFavorite,
+      isFavorite,
+      toggleFavoriteAudio,
+      isFavoriteAudio,
+      createPlaylist,
+      addAudioToPlaylist,
+      removeAudioFromPlaylist,
+      setActiveJaapMantra,
+      setActiveJaapTarget,
+      incrementJaap,
+      undoJaap,
+      resetJaap,
+      pauseJaap,
+      resumeJaap,
+      startFreshJaapRound,
+      toggleVibration,
+      dismissRestoredNotice,
+      selectTrack,
+      toggleMusicPlay,
+      playNextTrack,
+      playPrevTrack,
+      seekMusic,
+      setMusicVolume,
+      cycleRepeatMode,
+      toggleShuffle,
+      setPlaybackRate,
+      openFullPlayer,
+      closeFullPlayer,
+      stopMusic,
+      updateReminderPrefs,
+    ]
   );
+
+  return <MobileStateContext.Provider value={contextValue}>{children}</MobileStateContext.Provider>;
 }
 
 export function useMobileState() {

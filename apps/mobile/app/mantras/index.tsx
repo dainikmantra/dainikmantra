@@ -54,7 +54,11 @@ export default function MantraLibraryScreen() {
   const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
-    <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
+    <ScrollView
+      style={COMMON_STYLES.screen}
+      contentContainerStyle={COMMON_STYLES.contentContainer}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={COMMON_STYLES.card}>
         <TextInput
           style={COMMON_STYLES.input}
