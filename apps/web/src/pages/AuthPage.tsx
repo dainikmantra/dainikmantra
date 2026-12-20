@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { KeyRound, Loader2, LogIn, UserPlus } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
+import { useTranslation } from '../i18n';
 import {
   loginWithEmail,
   registerWithEmail,
@@ -12,6 +13,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 type AuthMode = 'login' | 'register' | 'forgot';
 
 export function AuthPage() {
+  const { language, t } = useTranslation();
   const [mode, setMode] = useState<AuthMode>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -34,13 +36,16 @@ export function AuthPage() {
     setFeedback(null);
 
     if (!email.trim()) {
-      setFeedback({ type: 'error', message: 'कृपया अपना ईमेल पता दर्ज करें।' });
+      setFeedback({
+        type: 'error',
+        message: language === 'en' ? 'Please enter your email address.' : 'कृपया अपना ईमेल पता दर्ज करें।',
+      });
       return;
     }
 
     setSubmitting(true);
     if (mode === 'forgot') {
-      const res = await sendPasswordResetEmail(email);
+      const res = await sendPasswordResetEmail(email, language);
       setSubmitting(false);
       setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
       return;
@@ -48,12 +53,18 @@ export function AuthPage() {
 
     if (password.length < 6) {
       setSubmitting(false);
-      setFeedback({ type: 'error', message: 'कृपया कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।' });
+      setFeedback({
+        type: 'error',
+        message:
+          language === 'en'
+            ? 'Please enter a password of at least 6 characters.'
+            : 'कृपया कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।',
+      });
       return;
     }
 
     if (mode === 'register') {
-      const res = await registerWithEmail({ fullName, email, password });
+      const res = await registerWithEmail({ fullName, email, password, language });
       setSubmitting(false);
       setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
       if (res.ok && res.data?.session) {
@@ -62,7 +73,7 @@ export function AuthPage() {
       return;
     }
 
-    const res = await loginWithEmail({ email, password });
+    const res = await loginWithEmail({ email, password, language });
     setSubmitting(false);
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
     if (res.ok) {
@@ -81,19 +92,17 @@ export function AuthPage() {
               style={{ height: 58, width: 'auto', marginInline: 'auto', marginBottom: 10 }}
             />
             <h1 className="section-title" style={{ fontSize: '1.6rem' }}>
-              {mode === 'login' && 'साधक लॉगिन (Login)'}
-              {mode === 'register' && 'नया खाता बनाएँ (Register)'}
-              {mode === 'forgot' && 'पासवर्ड रीसेट (Forgot Password)'}
+              {mode === 'login' && t('webAuthLoginTitle')}
+              {mode === 'register' && t('webAuthRegisterTitle')}
+              {mode === 'forgot' && t('webAuthForgotTitle')}
             </h1>
             <p className="section-subtitle" style={{ fontSize: '0.92rem' }}>
-              अपने जप इतिहास, पसंदीदा मंत्र और राशि प्राथमिकताएँ क्लाउड में सहेजने के लिए
+              {t('webAuthSubtitle')}
             </p>
           </div>
 
           <div className="notice-box font-hindi" style={{ marginBottom: 18, fontSize: '0.86rem' }}>
-            {isSupabaseConfigured
-              ? 'सुरक्षित Supabase प्रमाणीकरण सक्रिय है। आप बिना लॉगिन किए भी सभी मंत्र, पूजा, दर्शन और स्थानीय जप काउंटर का उपयोग जारी रख सकते हैं।'
-              : 'ऑफ़लाइन / स्थानीय मोड सक्रिय है। कृपया बैकएंड प्रमाणीकरण के लिए पर्यावरण चर कॉन्फ़िगर करें।'}
+            {isSupabaseConfigured ? t('webAuthSupabaseActive') : t('webAuthOfflineNotice')}
           </div>
 
           <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
@@ -106,7 +115,7 @@ export function AuthPage() {
                 setFeedback(null);
               }}
             >
-              <LogIn size={16} /> Login
+              <LogIn size={16} /> {t('webAuthTabLogin')}
             </button>
             <button
               type="button"
@@ -117,7 +126,7 @@ export function AuthPage() {
                 setFeedback(null);
               }}
             >
-              <UserPlus size={16} /> Register
+              <UserPlus size={16} /> {t('webAuthTabRegister')}
             </button>
           </div>
 
@@ -125,13 +134,13 @@ export function AuthPage() {
             {mode === 'register' && (
               <div>
                 <label htmlFor="auth-name" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                  पूरा नाम (Full Name)
+                  {t('webAuthFullNameLabel')}
                 </label>
                 <input
                   id="auth-name"
                   type="text"
                   className="input-field"
-                  placeholder="जैसे: रमेश शर्मा"
+                  placeholder={t('phoneAuthNamePlaceholder')}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
@@ -141,7 +150,7 @@ export function AuthPage() {
 
             <div>
               <label htmlFor="auth-email" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                ईमेल (Email)
+                {t('webAuthEmailLabel')}
               </label>
               <input
                 id="auth-email"
@@ -157,13 +166,13 @@ export function AuthPage() {
             {mode !== 'forgot' && (
               <div>
                 <label htmlFor="auth-password" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                  पासवर्ड (Password)
+                  {t('webAuthPasswordLabel')}
                 </label>
                 <input
                   id="auth-password"
                   type="password"
                   className="input-field"
-                  placeholder="कम से कम 6 अक्षर"
+                  placeholder={t('webAuthPasswordHint')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -189,10 +198,10 @@ export function AuthPage() {
 
             <button type="submit" className="btn btn-primary" disabled={submitting} style={{ width: '100%', marginTop: 4 }}>
               {submitting ? <Loader2 size={16} /> : null}
-              {submitting && 'प्रक्रिया चल रही है...'}
-              {!submitting && mode === 'login' && 'लॉगिन करें'}
-              {!submitting && mode === 'register' && 'खाता बनाएँ'}
-              {!submitting && mode === 'forgot' && 'रीसेट लिंक भेजें'}
+              {submitting && t('saving')}
+              {!submitting && mode === 'login' && t('webAuthSubmitLogin')}
+              {!submitting && mode === 'register' && t('webAuthSubmitRegister')}
+              {!submitting && mode === 'forgot' && t('webAuthSubmitForgot')}
             </button>
           </form>
 
@@ -216,7 +225,7 @@ export function AuthPage() {
                 }}
               >
                 <KeyRound size={15} />
-                पासवर्ड भूल गए?
+                {t('webAuthForgotLink')}
               </button>
             ) : (
               <button
@@ -233,12 +242,12 @@ export function AuthPage() {
                   textDecoration: 'underline',
                 }}
               >
-                लॉगिन पर वापस जाएँ
+                {t('webAuthBackToLogin')}
               </button>
             )}
 
             <Link to="/jaap" style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
-              बिना लॉगिन जप जारी रखें →
+              {t('phoneAuthGuestSkip')}
             </Link>
           </div>
         </div>

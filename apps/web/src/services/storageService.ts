@@ -1,5 +1,6 @@
 import {
   getIstDateContext,
+  type AppLanguage,
   type DemoUser,
   type JaapSessionRecord,
   type MusicRepeatMode,
@@ -37,6 +38,7 @@ export interface DailyDarshanCache {
 export interface PersistedAppState {
   version: 2;
   user: DemoUser | null;
+  preferredLanguage: AppLanguage;
   selectedRashi: RashiKey;
   favoriteSlugs: string[];
   favoriteAudioIds: string[];
@@ -56,6 +58,7 @@ const LEGACY_KEY = 'dainikmantra_demo_state_v1';
 export const DEFAULT_APP_STATE: PersistedAppState = {
   version: 2,
   user: null,
+  preferredLanguage: 'hi',
   selectedRashi: 'mesh',
   favoriteSlugs: ['gayatri-mantra', 'om-namah-shivaya'],
   favoriteAudioIds: [],
@@ -120,6 +123,8 @@ export function loadPersistedAppState(): { state: PersistedAppState; hadStorageE
       state: {
         version: 2,
         user: parsed.user ?? null,
+        preferredLanguage:
+          parsed.preferredLanguage === 'en' || parsed.user?.preferredLanguage === 'en' ? 'en' : 'hi',
         selectedRashi: parsed.selectedRashi ?? 'mesh',
         favoriteSlugs: Array.isArray(parsed.favoriteSlugs)
           ? parsed.favoriteSlugs

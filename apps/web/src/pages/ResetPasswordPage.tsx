@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, Loader2 } from 'lucide-react';
 import { updateUserPassword } from '../services/authService';
 import { useAppState } from '../context/AppStateContext';
+import { useTranslation } from '../i18n';
 
 export function ResetPasswordPage() {
   const { user, authLoading } = useAppState();
+  const { language, t } = useTranslation();
   const navigate = useNavigate();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -17,16 +19,25 @@ export function ResetPasswordPage() {
     setFeedback(null);
 
     if (newPassword.length < 6) {
-      setFeedback({ type: 'error', message: 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।' });
+      setFeedback({
+        type: 'error',
+        message:
+          language === 'en'
+            ? 'New password must be at least 6 characters.'
+            : 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+      });
       return;
     }
     if (newPassword !== confirmPassword) {
-      setFeedback({ type: 'error', message: 'दोनों पासवर्ड मेल नहीं खा रहे हैं।' });
+      setFeedback({
+        type: 'error',
+        message: language === 'en' ? 'Passwords do not match.' : 'दोनों पासवर्ड मेल नहीं खा रहे हैं।',
+      });
       return;
     }
 
     setSubmitting(true);
-    const result = await updateUserPassword(newPassword);
+    const result = await updateUserPassword(newPassword, language);
     setSubmitting(false);
 
     if (!result.ok) {
@@ -45,37 +56,37 @@ export function ResetPasswordPage() {
           <div style={{ textAlign: 'center', marginBottom: 20 }}>
             <KeyRound size={32} color="var(--color-primary)" style={{ marginInline: 'auto', marginBottom: 8 }} />
             <h1 className="section-title" style={{ fontSize: '1.5rem' }}>
-              नया पासवर्ड सेट करें
+              {t('webResetPasswordTitle')}
             </h1>
             <p className="section-subtitle" style={{ fontSize: '0.92rem' }}>
-              अपने DainikMantra खाते के लिए नया सुरक्षित पासवर्ड दर्ज करें
+              {t('webResetPasswordSubtitle')}
             </p>
           </div>
 
           {authLoading ? (
             <p className="font-hindi" style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              रीसेट सत्र जांचा जा रहा है...
+              {t('loading')}
             </p>
           ) : !user ? (
             <div style={{ textAlign: 'center' }}>
               <div className="notice-box font-hindi" style={{ marginBottom: 16 }}>
-                मान्य पासवर्ड रीसेट लिंक नहीं मिला या सत्र समाप्त हो गया है। कृपया लॉगिन पृष्ठ से नया रीसेट लिंक मँगवाएँ।
+                {t('webResetInvalidSession')}
               </div>
               <Link to="/auth" className="btn btn-primary btn-sm">
-                लॉगिन पृष्ठ पर जाएँ
+                {t('webResetGoToLogin')}
               </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label htmlFor="reset-password" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                  नया पासवर्ड (New Password)
+                  {t('webResetNewPasswordLabel')}
                 </label>
                 <input
                   id="reset-password"
                   type="password"
                   className="input-field"
-                  placeholder="कम से कम 6 अक्षर"
+                  placeholder={t('webAuthPasswordHint')}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
@@ -84,13 +95,13 @@ export function ResetPasswordPage() {
 
               <div>
                 <label htmlFor="reset-confirm" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                  पासवर्ड की पुष्टि करें (Confirm Password)
+                  {t('webResetConfirmPasswordLabel')}
                 </label>
                 <input
                   id="reset-confirm"
                   type="password"
                   className="input-field"
-                  placeholder="नया पासवर्ड पुनः लिखें"
+                  placeholder={t('webResetConfirmPasswordLabel')}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
@@ -115,7 +126,7 @@ export function ResetPasswordPage() {
 
               <button type="submit" className="btn btn-primary" disabled={submitting} style={{ width: '100%' }}>
                 {submitting ? <Loader2 size={16} /> : null}
-                {submitting ? 'सहेजा जा रहा है...' : 'पासवर्ड अपडेट करें'}
+                {submitting ? t('saving') : t('webResetUpdateBtn')}
               </button>
             </form>
           )}

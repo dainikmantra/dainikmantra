@@ -1,8 +1,10 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAppState } from '../context/AppStateContext';
+import { useTranslation } from '../i18n';
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, authLoading } = useAppState();
+  const { t } = useTranslation();
   const location = useLocation();
 
   if (authLoading) {
@@ -11,7 +13,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
         <div className="container" style={{ maxWidth: 520, textAlign: 'center' }}>
           <div className="card">
             <p className="font-hindi" style={{ margin: 0, color: 'var(--color-secondary)' }}>
-              खाता सत्र सत्यापित किया जा रहा है...
+              {t('profileCheckingSession')}
             </p>
           </div>
         </div>

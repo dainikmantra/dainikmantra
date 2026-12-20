@@ -5,6 +5,7 @@ import NetInfo from '@react-native-community/netinfo';
 import {
   getIstDateContext,
   hasActiveSubscriptionAccess,
+  type AppLanguage,
   type AudioItem,
   type AuthRefundStatus,
   type DemoUser,
@@ -60,6 +61,7 @@ interface MobileStateContextValue {
   isOffline: boolean;
   syncNotice: string | null;
   pendingSyncCount: number;
+  language: AppLanguage;
   selectedRashi: RashiKey;
   favoriteSlugs: string[];
   favoriteAudioIds: string[];
@@ -93,9 +95,10 @@ interface MobileStateContextValue {
   refreshSubscription: () => Promise<void>;
   updatePreferences: (prefs: {
     fullName?: string;
-    preferredLanguage?: 'hi' | 'en';
+    preferredLanguage?: AppLanguage;
     selectedRashi?: RashiKey;
   }) => void;
+  setLanguage: (language: AppLanguage) => void;
   setSelectedRashi: (rashi: RashiKey) => void;
   toggleFavorite: (slug: string) => void;
   isFavorite: (slug: string) => boolean;
@@ -517,6 +520,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
 
             return {
               ...prev,
+              preferredLanguage: cloudData.profile.preferredLanguage,
               user: cloudData.profile,
               selectedRashi: cloudData.profile.selectedRashi,
               favoriteSlugs: cloudData.favoriteSlugs,
@@ -537,7 +541,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
               fullName: fullName || 'साधक',
               email,
               phoneNumber: phoneNumber || undefined,
-              preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
+              preferredLanguage: prev.preferredLanguage ?? prev.user?.preferredLanguage ?? 'hi',
               selectedRashi: prev.selectedRashi,
             },
           }));
@@ -677,9 +681,10 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   const resetPaywallSkip = useCallback(() => setHasSkippedPaywall(false), []);
 
   const updatePreferences = useCallback(
-    (prefs: { fullName?: string; preferredLanguage?: 'hi' | 'en'; selectedRashi?: RashiKey }) => {
+    (prefs: { fullName?: string; preferredLanguage?: AppLanguage; selectedRashi?: RashiKey }) => {
       setState((prev) => ({
         ...prev,
+        preferredLanguage: prefs.preferredLanguage ?? prev.preferredLanguage,
         selectedRashi: prefs.selectedRashi ?? prev.selectedRashi,
         user: prev.user
           ? {
@@ -690,15 +695,23 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
             }
           : null,
       }));
-      if (state.user) {
+      const currentUser = stateRef.current.user;
+      if (currentUser) {
         void syncProfileAndPreferences(
-          state.user.id,
-          { email: state.user.email, phoneNumber: state.user.phoneNumber },
+          currentUser.id,
+          { email: currentUser.email, phoneNumber: currentUser.phoneNumber },
           prefs
         );
       }
     },
-    [state.user]
+    []
+  );
+
+  const setLanguage = useCallback(
+    (language: AppLanguage) => {
+      updatePreferences({ preferredLanguage: language });
+    },
+    [updatePreferences]
   );
 
   const setSelectedRashi = useCallback(
@@ -988,12 +1001,12 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
         fullName: 'QA साधक (Dev Simulation)',
         email: '',
         phoneNumber: '+919876543210',
-        preferredLanguage: 'hi',
+        preferredLanguage: state.preferredLanguage,
         selectedRashi: state.selectedRashi,
       };
     }
     return null;
-  }, [devSimEnabled, devSimState, state.selectedRashi, state.user]);
+  }, [devSimEnabled, devSimState, state.preferredLanguage, state.selectedRashi, state.user]);
 
   const effectiveSubscription = useMemo<SubscriptionRecord | null>(() => {
     if (!devSimEnabled || devSimState === 'real') return realSubscription;
@@ -1026,6 +1039,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       isOffline,
       syncNotice,
       pendingSyncCount,
+      language: state.preferredLanguage,
       selectedRashi: state.selectedRashi,
       favoriteSlugs: state.favoriteSlugs,
       favoriteAudioIds: state.favoriteAudioIds,
@@ -1058,6 +1072,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       refreshUserFromCloud,
       refreshSubscription,
       updatePreferences,
+      setLanguage,
       setSelectedRashi,
       toggleFavorite,
       isFavorite,
@@ -1121,6 +1136,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       refreshUserFromCloud,
       refreshSubscription,
       updatePreferences,
+      setLanguage,
       setSelectedRashi,
       toggleFavorite,
       isFavorite,

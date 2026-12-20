@@ -3,10 +3,12 @@ import { Tabs } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from '../../src/i18n';
 import { COLORS } from '../../src/lib/theme';
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
 
   return (
     <Tabs
@@ -32,7 +34,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: t('navHome'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home-outline" size={size} color={typeof color === 'string' ? color : COLORS.primary} />
           ),
@@ -41,7 +43,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="pooja"
         options={{
-          title: 'Pooja',
+          title: t('navPooja'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="flame-outline" size={size} color={typeof color === 'string' ? color : COLORS.primary} />
           ),
@@ -50,7 +52,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="jaap"
         options={{
-          title: 'Jaap',
+          title: t('navJaap'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="meditation" size={size} color={typeof color === 'string' ? color : COLORS.primary} />
           ),
@@ -59,7 +61,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="rashifal"
         options={{
-          title: 'Rashifal',
+          title: t('navRashifal'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="sunny-outline" size={size} color={typeof color === 'string' ? color : COLORS.primary} />
           ),
@@ -68,7 +70,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t('navProfile'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={typeof color === 'string' ? color : COLORS.primary} />
           ),

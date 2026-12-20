@@ -10,10 +10,16 @@ import {
   Smartphone,
   Undo2,
 } from 'lucide-react';
-import { BRAND } from '@dainikmantra/shared';
+import {
+  BRAND,
+  getMantraDeityName,
+  getMantraMeaning,
+  getMantraTitle,
+} from '@dainikmantra/shared';
 import { CircularProgress } from '../components/CircularProgress';
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 
 function formatDuration(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -22,6 +28,7 @@ function formatDuration(totalSeconds: number): string {
 }
 
 export function JaapCounterPage() {
+  const { language, t } = useTranslation();
   const { mantraSlug } = useParams<{ mantraSlug?: string }>();
   const { mantras, getMantraBySlug } = useDevotionalContent();
   const {
@@ -88,7 +95,7 @@ export function JaapCounterPage() {
     e.preventDefault();
     const num = Number.parseInt(customTargetInput, 10);
     if (Number.isNaN(num) || num < 1 || num > 10008) {
-      setCustomTargetError('कृपया 1 से 10008 के बीच मान्य जप संख्या लिखें।');
+      setCustomTargetError(t('jaapCustomTargetError'));
       return;
     }
     setCustomTargetError(null);
@@ -102,15 +109,13 @@ export function JaapCounterPage() {
         <div className="section-header">
           <div>
             <span className="badge">
-              इंटरैक्टिव मंत्र जप साधना • {user ? 'क्लाउड व स्थानीय सिंक सक्रिय' : 'अतिथि स्थानीय सत्र'}
-              {pendingSyncCount > 0 ? ` • ${pendingSyncCount} ऑफ़लाइन कतार` : ''}
+              {user ? t('jaapCloudSynced') : t('jaapGuestLocal')}
+              {pendingSyncCount > 0 ? ` • ${t('jaapHistorySyncBtn', { count: pendingSyncCount })}` : ''}
             </span>
             <h1 className="section-title" style={{ marginTop: 10 }}>
-              मंत्र जप काउंटर (Jaap Counter)
+              {t('jaapHeaderTitle')}
             </h1>
-            <p className="section-subtitle">
-              मंत्र चुनें, जप लक्ष्य तय करें और एकाग्र मन से जप गणना करें
-            </p>
+            <p className="section-subtitle">{t('homeJaapDefaultHint')}</p>
             {syncNotice && (
               <div className="notice-box font-hindi" style={{ marginTop: 10, padding: '8px 12px' }}>
                 {syncNotice}
@@ -118,7 +123,7 @@ export function JaapCounterPage() {
             )}
           </div>
           <Link to={`/mantras/${currentMantra.slug}`} className="btn btn-soft btn-sm">
-            मंत्र विवरण देखें
+            {t('mantraFullDetailsBtn')}
           </Link>
         </div>
 
@@ -137,14 +142,14 @@ export function JaapCounterPage() {
             }}
           >
             <span className="font-hindi">
-              आपका पिछला अधूरा सत्र (<strong>{currentMantra.titleHindi}</strong>: {activeJaap.count}/{activeJaap.target}) पुनर्स्थापित किया गया है।
+              {t('jaapSessionRestored')} (<strong>{getMantraTitle(currentMantra, language)}</strong>: {activeJaap.count}/{activeJaap.target})
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={resumeJaap}>
-                <Play size={15} /> जप जारी रखें (Resume)
+                <Play size={15} /> {t('jaapResume')}
               </button>
               <button type="button" className="btn btn-soft btn-sm" onClick={dismissRestoredNotice}>
-                ठीक है
+                {t('ok')}
               </button>
             </div>
           </div>
@@ -156,7 +161,7 @@ export function JaapCounterPage() {
             htmlFor="jaap-mantra-select"
             style={{ display: 'block', fontWeight: 700, marginBottom: 8, color: 'var(--color-secondary)' }}
           >
-            जप के लिए मंत्र चुनें:
+            {t('jaapSelectMantra')}
           </label>
           <select
             id="jaap-mantra-select"
@@ -170,16 +175,16 @@ export function JaapCounterPage() {
           >
             {mantras.map((m) => (
               <option key={m.id} value={m.slug}>
-                {m.titleHindi} ({m.deityHindi})
+                {getMantraTitle(m, language)} ({getMantraDeityName(m, language)})
               </option>
             ))}
           </select>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             <h2 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--color-secondary)' }}>
-              {currentMantra.titleHindi}
+              {getMantraTitle(currentMantra, language)}
             </h2>
-            <span className="badge badge-soft">{currentMantra.deityHindi}</span>
+            <span className="badge badge-soft">{getMantraDeityName(currentMantra, language)}</span>
           </div>
 
           <div className="sanskrit-callout" style={{ marginBottom: 14 }}>
@@ -187,10 +192,10 @@ export function JaapCounterPage() {
           </div>
 
           <p className="font-hindi" style={{ margin: '0 0 6px', fontSize: '1rem' }}>
-            <strong>उच्चारण:</strong> {currentMantra.hindiPronunciation}
+            <strong>{t('homePronunciationLabel')}:</strong> {currentMantra.hindiPronunciation}
           </p>
           <p className="font-hindi" style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.96rem' }}>
-            <strong>अर्थ:</strong> {currentMantra.hindiMeaning}
+            <strong>{t('homeMeaningLabel')}:</strong> {getMantraMeaning(currentMantra, language)}
           </p>
         </div>
 
@@ -199,7 +204,7 @@ export function JaapCounterPage() {
           {/* Target Presets */}
           <div style={{ marginBottom: 18 }}>
             <div style={{ fontWeight: 600, marginBottom: 10, color: 'var(--color-text-muted)' }}>
-              जप लक्ष्य (Target Repetitions):
+              {t('jaapTargetHeading')}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: 12 }}>
               {BRAND.jaapPresets.map((preset) => (
@@ -209,7 +214,7 @@ export function JaapCounterPage() {
                   onClick={() => setActiveJaapTarget(preset)}
                   className={`btn btn-sm ${activeJaap.target === preset ? 'btn-secondary' : 'btn-soft'}`}
                 >
-                  {preset} बार
+                  {preset}
                 </button>
               ))}
             </div>
@@ -222,13 +227,13 @@ export function JaapCounterPage() {
                 min={1}
                 max={10008}
                 className="input-field"
-                placeholder="कस्टम लक्ष्य (1–10008)"
+                placeholder={t('jaapCustomPlaceholder')}
                 value={customTargetInput}
                 onChange={(e) => setCustomTargetInput(e.target.value)}
-                aria-label="Custom repetition target"
+                aria-label={t('jaapTargetHeading')}
               />
               <button type="submit" className="btn btn-outline btn-sm">
-                सेट करें
+                {t('jaapApplyTargetBtn')}
               </button>
             </form>
             {customTargetError && (
@@ -241,11 +246,11 @@ export function JaapCounterPage() {
           {/* Duration & Status Pill */}
           <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
             <span className="badge badge-soft">
-              <Clock size={14} /> अवधि: {formatDuration(displaySeconds)}
+              <Clock size={14} /> {t('jaapDurationLabel')} {formatDuration(displaySeconds)}
             </span>
             {activeJaap.isPaused && (
               <span className="badge" style={{ backgroundColor: '#FFF3E0', color: '#B26A00' }}>
-                विराम सक्रिय (Paused)
+                {t('jaapStatusPaused')}
               </span>
             )}
           </div>
@@ -258,7 +263,7 @@ export function JaapCounterPage() {
                 className="jaap-tap-button"
                 disabled={activeJaap.isPaused}
                 onClick={() => incrementJaap(currentMantra.titleHindi)}
-                aria-label={`Count Jaap (${activeJaap.count} of ${activeJaap.target})`}
+                aria-label={t('jaapTapA11y')}
                 style={{
                   opacity: activeJaap.isPaused ? 0.65 : 1,
                   cursor: activeJaap.isPaused ? 'not-allowed' : 'pointer',
@@ -271,7 +276,7 @@ export function JaapCounterPage() {
                   / {activeJaap.target}
                 </span>
                 <span className="font-hindi" style={{ fontSize: '0.86rem', marginTop: 6, fontWeight: 600 }}>
-                  {activeJaap.isPaused ? 'विराम (Paused)' : 'जप स्पर्श करें'}
+                  {activeJaap.isPaused ? t('jaapStatusPaused') : t('jaapTapHint')}
                 </span>
               </button>
             </CircularProgress>
@@ -294,17 +299,17 @@ export function JaapCounterPage() {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '1.08rem', marginBottom: 8 }}>
                 <CheckCircle2 size={22} />
-                शुभ साधना! आपका {activeJaap.target} जप का लक्ष्य पूर्ण हुआ।
+                {t('jaapCompletionMessage', { target: activeJaap.target })}
               </div>
               <div className="font-hindi" style={{ fontSize: '0.94rem', marginBottom: 12 }}>
-                <strong>मंत्र:</strong> {currentMantra.titleHindi} • <strong>पूर्ण गणना:</strong> {activeJaap.count} / {activeJaap.target} • <strong>अवधि:</strong> {formatDuration(displaySeconds)}
+                {getMantraTitle(currentMantra, language)} • {activeJaap.count} / {activeJaap.target} • {formatDuration(displaySeconds)}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button type="button" className="btn btn-primary btn-sm" onClick={startFreshJaapRound}>
-                  <Sparkles size={15} /> नया चक्र प्रारंभ करें
+                  <Sparkles size={15} /> {t('jaapStartFreshRound')}
                 </button>
                 <Link to={`/mantras/${currentMantra.slug}`} className="btn btn-outline btn-sm">
-                  मंत्र अर्थ देखें
+                  {t('mantraFullDetailsBtn')}
                 </Link>
               </div>
             </div>
@@ -315,11 +320,11 @@ export function JaapCounterPage() {
             {activeJaap.count > 0 && !isTargetReached && (
               activeJaap.isPaused ? (
                 <button type="button" className="btn btn-primary btn-sm" onClick={resumeJaap}>
-                  <Play size={16} /> Resume (जारी रखें)
+                  <Play size={16} /> {t('jaapResume')}
                 </button>
               ) : (
                 <button type="button" className="btn btn-outline btn-sm" onClick={pauseJaap}>
-                  <Pause size={16} /> Pause (विराम)
+                  <Pause size={16} /> {t('jaapPause')}
                 </button>
               )
             )}
@@ -331,7 +336,7 @@ export function JaapCounterPage() {
               disabled={activeJaap.count === 0}
             >
               <Undo2 size={17} />
-              Undo (1 घटाएँ)
+              {t('jaapUndo')}
             </button>
 
             {!confirmingReset ? (
@@ -342,7 +347,7 @@ export function JaapCounterPage() {
                 disabled={activeJaap.count === 0}
               >
                 <RotateCcw size={17} />
-                Reset
+                {t('jaapReset')}
               </button>
             ) : (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -354,14 +359,14 @@ export function JaapCounterPage() {
                     setConfirmingReset(false);
                   }}
                 >
-                  हाँ, रीसेट करें
+                  {t('jaapResetConfirm')}
                 </button>
                 <button
                   type="button"
                   className="btn btn-soft btn-sm"
                   onClick={() => setConfirmingReset(false)}
                 >
-                  रद्द करें
+                  {t('cancel')}
                 </button>
               </div>
             )}
@@ -371,10 +376,10 @@ export function JaapCounterPage() {
               className={`btn btn-sm ${vibrationEnabled ? 'btn-secondary' : 'btn-soft'}`}
               onClick={toggleVibration}
               aria-pressed={vibrationEnabled}
-              title={vibrationSupported ? 'Toggle mobile vibration feedback' : 'Vibration unsupported on this device'}
+              title={vibrationSupported ? t('settingsVibrationLabel') : t('musicStatusUnavailable')}
             >
               <Smartphone size={16} />
-              कंपन: {vibrationEnabled ? 'On' : 'Off'}
+              {vibrationEnabled ? t('jaapVibrationOn') : t('jaapVibrationOff')}
             </button>
           </div>
         </div>
@@ -382,42 +387,46 @@ export function JaapCounterPage() {
         {/* Local Demo Session History */}
         <div className="card">
           <h2 style={{ margin: '0 0 12px', fontSize: '1.2rem', color: 'var(--color-secondary)' }}>
-            जप सत्र इतिहास (Session History — Local Persistence)
+            {t('jaapHistoryTitle', { count: jaapHistory.length })}
           </h2>
           {jaapHistory.length === 0 ? (
             <p className="font-hindi" style={{ margin: 0, color: 'var(--color-text-muted)' }}>
-              अभी तक कोई जप सत्र सहेजा नहीं गया है। लक्ष्य पूर्ण होने पर (या मंत्र बदलने पर अधूरा सत्र) यहाँ दर्ज होगा।
+              {t('jaapHistoryEmpty')}
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {jaapHistory.slice(0, 10).map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '12px 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    backgroundColor: 'var(--color-bg)',
-                    border: '1px solid var(--color-border)',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, color: 'var(--color-secondary)' }}>
-                      {item.mantraTitleHindi}
+              {jaapHistory.slice(0, 10).map((item) => {
+                const linked = getMantraBySlug(item.mantraSlug);
+                const label = linked ? getMantraTitle(linked, language) : item.mantraTitleHindi;
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '12px 14px',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: 'var(--color-bg)',
+                      border: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, color: 'var(--color-secondary)' }}>
+                        {label}
+                      </div>
+                      <div style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
+                        {item.completedCount} / {item.targetCount} • {t('jaapDurationLabel')} {formatDuration(item.durationSeconds)} • {item.dateIst} (IST)
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
-                      जप: {item.completedCount} / {item.targetCount} • अवधि: {formatDuration(item.durationSeconds)} • {item.dateIst} (IST)
-                    </div>
+                    <span className={`badge ${item.status === 'completed' ? 'badge-verified' : 'badge-soft'}`}>
+                      {item.status === 'completed' ? t('jaapStatusCompleted') : t('jaapStatusPaused')}
+                    </span>
                   </div>
-                  <span className={`badge ${item.status === 'completed' ? 'badge-verified' : 'badge-soft'}`}>
-                    {item.status === 'completed' ? 'पूर्ण (Completed)' : 'अधूरा (Saved)'}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

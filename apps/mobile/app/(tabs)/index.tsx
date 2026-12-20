@@ -14,8 +14,21 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   FESTIVAL_GUIDES,
   getActiveFestivalForIstDate,
+  getAudioDeityName,
+  getAudioTitle,
+  getDeityName,
+  getDeityShortDescription,
+  getFestivalName,
   getIstDateContext,
+  getMantraCategoryTitle,
+  getMantraMeaning,
+  getMantraTitle,
+  getPoojaTitle,
   getRashiByKey,
+  getRashiName,
+  getRashiOverview,
+  getRelationTraditionLabel,
+  getWeekdayName,
   HOME_MANTRA_CATEGORY_KEYS,
   MANTRA_CATEGORIES,
   selectDailyDeityImage,
@@ -28,10 +41,12 @@ import { StateNotice } from '../../src/components/StateNotice';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const [refreshing, setRefreshing] = useState(false);
 
   const {
@@ -110,7 +125,7 @@ export default function HomeScreen() {
             variant="warning"
             message={
               isOffline
-                ? 'आप अभी ऑफ़लाइन हैं — स्थानीय व सहेजा गया भक्ति संग्रह सक्रिय है।'
+                ? t('offlineNotice')
                 : contentError ?? ''
             }
           />
@@ -120,15 +135,16 @@ export default function HomeScreen() {
         <View style={COMMON_STYLES.cardHighlight}>
           <View style={COMMON_STYLES.badge}>
             <Text style={COMMON_STYLES.badgeText}>
-              {ist.weekdayHindi} • {ist.formattedDateHindi} (IST)
+              {language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi} •{' '}
+              {language === 'en' ? ist.formattedDateEnglish : ist.formattedDateHindi} (IST)
             </Text>
           </View>
           <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 10, fontSize: 23, lineHeight: 31 }]}>
-            नमस्ते{user?.fullName ? ` ${user.fullName}` : ''} 🙏{'\n'}
-            हर दिन की शुरुआत, मंत्रों और भक्ति के साथ।
+            {t('homeGreetingLine', { name: user?.fullName ? ` ${user.fullName}` : '' })}{'\n'}
+            {t('homeHeroTitle')}
           </Text>
           <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
-            सरल दैनिक पूजा करें, प्रमाणित संस्कृत मंत्रों का जाप करें और शांति का अनुभव करें।
+            {t('homeHeroSubtitle')}
           </Text>
           <View style={[styles.rowGap, { marginTop: 14 }]}>
             <Pressable
@@ -136,14 +152,14 @@ export default function HomeScreen() {
               style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}
             >
               <Ionicons name="flame" size={18} color="#FFFFFF" />
-              <Text style={COMMON_STYLES.primaryBtnText}>आज की पूजा देखें</Text>
+              <Text style={COMMON_STYLES.primaryBtnText}>{t('homeHeroPoojaBtn')}</Text>
             </Pressable>
             <Pressable
               onPress={() => router.push('/(tabs)/jaap')}
               style={[COMMON_STYLES.secondaryBtn, { flex: 1 }]}
             >
               <MaterialCommunityIcons name="meditation" size={18} color="#FFFFFF" />
-              <Text style={COMMON_STYLES.primaryBtnText}>मंत्र जाप</Text>
+              <Text style={COMMON_STYLES.primaryBtnText}>{t('navJaap')}</Text>
             </Pressable>
           </View>
         </View>
@@ -155,15 +171,16 @@ export default function HomeScreen() {
               <View style={{ flex: 1 }}>
                 <View style={COMMON_STYLES.badge}>
                   <Text style={COMMON_STYLES.badgeText}>
-                    आज के दर्शन • {ist.formattedDateHindi}
+                    {t('homeDailyDarshanTitle')} •{' '}
+                    {language === 'en' ? ist.formattedDateEnglish : ist.formattedDateHindi}
                   </Text>
                 </View>
                 <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 8 }]}>
-                  {primaryDeity.nameHindi}
+                  {getDeityName(primaryDeity, language)}
                 </Text>
               </View>
               <Text style={styles.sourceTag}>
-                {dataSource === 'supabase' ? 'Cloud Live' : 'Offline Ready'}
+                {dataSource === 'supabase' ? t('cloudLive') : t('offlineReady')}
               </Text>
             </View>
 
@@ -171,7 +188,10 @@ export default function HomeScreen() {
               <View style={{ marginTop: 8 }}>
                 <StateNotice
                   variant="info"
-                  message={`पर्व विशेष दर्शन: ${activeFestival.nameHindi} (${activeFestival.nameEnglish})`}
+                  message={t('homeFestivalBanner', {
+                    nameHindi: activeFestival.nameHindi,
+                    nameEnglish: activeFestival.nameEnglish,
+                  })}
                 />
               </View>
             )}
@@ -180,14 +200,16 @@ export default function HomeScreen() {
               <DeityPortraitView
                 deityId={primaryDeity.id}
                 theme={primaryDeity.theme}
-                deityNameHindi={primaryDeity.nameHindi}
+                deityNameHindi={getDeityName(primaryDeity, language)}
                 width={230}
                 showDisclosure
               />
             </View>
 
             <Text style={[COMMON_STYLES.bodyText, { marginTop: 12 }]}>
-              {todayDarshan?.image?.titleHindi ?? primaryDeity.shortDescriptionHindi}
+              {language === 'en'
+                ? todayDarshan?.image?.titleEnglish ?? getDeityShortDescription(primaryDeity, language)
+                : todayDarshan?.image?.titleHindi ?? primaryDeity.shortDescriptionHindi}
             </Text>
 
             <View style={[styles.rowGap, { marginTop: 14 }]}>
@@ -195,14 +217,14 @@ export default function HomeScreen() {
                 onPress={() => router.push(`/deities/${primaryDeity.slug}`)}
                 style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}
               >
-                <Text style={COMMON_STYLES.primaryBtnText}>पूजा विधि देखें</Text>
+                <Text style={COMMON_STYLES.primaryBtnText}>{t('homeViewPoojaBtn')}</Text>
               </Pressable>
               {featuredMantra && (
                 <Pressable
                   onPress={() => router.push(`/mantras/${featuredMantra.slug}`)}
                   style={[COMMON_STYLES.outlineBtn, { flex: 1 }]}
                 >
-                  <Text style={COMMON_STYLES.outlineBtnText}>मंत्र पढ़ें</Text>
+                  <Text style={COMMON_STYLES.outlineBtnText}>{t('homeReadMantraBtn')}</Text>
                 </Pressable>
               )}
             </View>
@@ -212,19 +234,21 @@ export default function HomeScreen() {
         {/* Section 2: Multi-Deity Selection for Today (Protected with Paywall Blur) */}
         <LockedFeatureWrapper
           variant="card"
-          titleHindi="आज की देव-वार पूजा विधि अनलॉक करें"
-          descriptionHindi="सभी देवताओं की संपूर्ण पूजा सामग्री, विधि और संबंधित मंत्र देखने के लिए 2-दिन का निःशुल्क ट्रायल शुरू करें।"
+          titleHindi={t('lockWorshipTitle')}
+          descriptionHindi={t('lockWorshipDesc')}
         >
           <View style={{ gap: 10 }}>
             <View style={styles.sectionHeaderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={COMMON_STYLES.sectionTitle}>आज आप किसकी पूजा करना चाहते हैं?</Text>
+                <Text style={COMMON_STYLES.sectionTitle}>{t('homeTodayWorshipTitle')}</Text>
                 <Text style={COMMON_STYLES.sectionSubtitle}>
-                  {ist.weekdayHindi} से जुड़े प्रचलित देव विकल्प (अन्य वार देखने के लिए सभी देखें खोलें)
+                  {t('homeTodayWorshipSubtitle', {
+                    weekday: language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi,
+                  })}
                 </Text>
               </View>
               <Pressable onPress={() => router.push('/(tabs)/pooja')} style={COMMON_STYLES.softBtn}>
-                <Text style={styles.linkText}>सभी देखें</Text>
+                <Text style={styles.linkText}>{t('viewAll')}</Text>
               </Pressable>
             </View>
 
@@ -238,11 +262,11 @@ export default function HomeScreen() {
                   <DeityPortraitView
                     deityId={deity.id}
                     theme={deity.theme}
-                    deityNameHindi={deity.nameHindi}
+                    deityNameHindi={getDeityName(deity, language)}
                   />
-                  <Text style={styles.deityCardTitle}>{deity.nameHindi}</Text>
+                  <Text style={styles.deityCardTitle}>{getDeityName(deity, language)}</Text>
                   <Text style={styles.deityCardLabel} numberOfLines={2}>
-                    {relation.associationLabelHindi}
+                    {getRelationTraditionLabel(relation, language)}
                   </Text>
                 </Pressable>
               ))}
@@ -255,15 +279,17 @@ export default function HomeScreen() {
           <View style={COMMON_STYLES.card}>
             <View style={styles.sectionHeaderRow}>
               <View style={COMMON_STYLES.badge}>
-                <Text style={COMMON_STYLES.badgeText}>आज का प्रमुख संस्कृत मंत्र</Text>
+                <Text style={COMMON_STYLES.badgeText}>{t('homeTodayMantraBadge')}</Text>
               </View>
               <Text style={styles.verifyTag}>
-                {featuredMantra.verificationStatus === 'VERIFIED' ? '✓ VERIFIED' : 'समीक्षाधीन'}
+                {featuredMantra.verificationStatus === 'VERIFIED'
+                  ? t('verifiedBadge')
+                  : t('needsReviewBadge')}
               </Text>
             </View>
 
             <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 10 }]}>
-              {featuredMantra.titleHindi}
+              {getMantraTitle(featuredMantra, language)}
             </Text>
 
             <View style={[COMMON_STYLES.sanskritBox, { marginTop: 12 }]}>
@@ -271,12 +297,12 @@ export default function HomeScreen() {
             </View>
 
             <Text style={[COMMON_STYLES.bodyText, { marginTop: 12 }]}>
-              <Text style={{ fontWeight: '700' }}>उच्चारण: </Text>
+              <Text style={{ fontWeight: '700' }}>{t('homePronunciationLabel')}: </Text>
               {featuredMantra.hindiPronunciation}
             </Text>
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
-              <Text style={{ fontWeight: '700', color: COLORS.text }}>अर्थ: </Text>
-              {featuredMantra.hindiMeaning}
+              <Text style={{ fontWeight: '700', color: COLORS.text }}>{t('homeMeaningLabel')}: </Text>
+              {getMantraMeaning(featuredMantra, language)}
             </Text>
 
             <View style={[styles.rowGap, { marginTop: 14 }]}>
@@ -284,13 +310,15 @@ export default function HomeScreen() {
                 onPress={() => router.push({ pathname: '/(tabs)/jaap', params: { slug: featuredMantra.slug } })}
                 style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}
               >
-                <Text style={COMMON_STYLES.primaryBtnText}>जप शुरू करें</Text>
+                <Text style={COMMON_STYLES.primaryBtnText}>{t('homeStartJaapBtn')}</Text>
               </Pressable>
               <Pressable
                 onPress={() => router.push('/mantras')}
                 style={[COMMON_STYLES.outlineBtn, { flex: 1 }]}
               >
-                <Text style={COMMON_STYLES.outlineBtnText}>सभी मंत्र ({mantras.length})</Text>
+                <Text style={COMMON_STYLES.outlineBtnText}>
+                  {t('homeAllMantrasBtn')} ({mantras.length})
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -299,23 +327,23 @@ export default function HomeScreen() {
         {/* Section 4: Active / Shortcut Jaap Counter (Protected) */}
         <LockedFeatureWrapper
           variant="card"
-          titleHindi="इंटरैक्टिव मंत्र जप काउंटर अनलॉक करें"
-          descriptionHindi="11, 21, 51, 108 व कस्टम लक्ष्य के साथ जप इतिहास सहेजने हेतु ट्रायल शुरू करें।"
+          titleHindi={t('lockJaapTitle')}
+          descriptionHindi={t('lockJaapDesc')}
         >
           <View style={[COMMON_STYLES.card, { alignItems: 'center', gap: 12 }]}>
-            <Text style={COMMON_STYLES.sectionTitle}>मंत्र जप काउंटर</Text>
+            <Text style={COMMON_STYLES.sectionTitle}>{t('homeJaapCardTitle')}</Text>
             <CircularProgressSvg current={activeJaap.count} target={activeJaap.target} size={154} />
             <Text style={COMMON_STYLES.mutedText}>
               {activeJaap.count > 0 && !activeJaap.isCompleted
-                ? `पिछला सत्र जारी रखें (${activeJaap.count}/${activeJaap.target})`
-                : '11, 21, 51, 108 या कस्टम लक्ष्य के साथ जप करें'}
+                ? t('homeJaapResumeHint', { count: activeJaap.count, target: activeJaap.target })
+                : t('homeJaapDefaultHint')}
             </Text>
             <Pressable
               onPress={() => router.push('/(tabs)/jaap')}
               style={[COMMON_STYLES.primaryBtn, { width: '100%' }]}
             >
               <Text style={COMMON_STYLES.primaryBtnText}>
-                {activeJaap.count > 0 ? 'जप जारी रखें' : 'काउंटर खोलें'}
+                {activeJaap.count > 0 ? t('homeContinueJaap') : t('homeOpenCounterBtn')}
               </Text>
             </Pressable>
           </View>
@@ -324,14 +352,14 @@ export default function HomeScreen() {
         {/* Section 5: Mantra Categories Quick Grid (Protected) */}
         <LockedFeatureWrapper
           variant="card"
-          titleHindi="पूर्ण संस्कृत मंत्र संग्रह अनलॉक करें"
-          descriptionHindi="13 श्रेणियों के सभी प्रमाणित संस्कृत मंत्र, शब्दार्थ व स्रोत पढ़ें।"
+          titleHindi={t('lockMantrasTitle')}
+          descriptionHindi={t('lockMantrasDesc')}
         >
           <View style={COMMON_STYLES.card}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={COMMON_STYLES.sectionTitle}>मंत्र श्रेणियाँ</Text>
+              <Text style={COMMON_STYLES.sectionTitle}>{t('homeMantraCategoriesTitle')}</Text>
               <Pressable onPress={() => router.push('/mantras')}>
-                <Text style={styles.linkText}>सभी देखें →</Text>
+                <Text style={styles.linkText}>{t('viewAll')} →</Text>
               </Pressable>
             </View>
             <View style={styles.chipGrid}>
@@ -341,7 +369,7 @@ export default function HomeScreen() {
                   onPress={() => router.push({ pathname: '/mantras', params: { category: cat.key } })}
                   style={styles.catChip}
                 >
-                  <Text style={styles.catChipText}>{cat.titleHindi}</Text>
+                  <Text style={styles.catChipText}>{getMantraCategoryTitle(cat, language)}</Text>
                 </Pressable>
               ))}
             </View>
@@ -352,21 +380,21 @@ export default function HomeScreen() {
         {activeAudioItem && (
           <LockedFeatureWrapper
             variant="card"
-            titleHindi="भक्ति संगीत एवं ध्यान नाद अनलॉक करें"
-            descriptionHindi="आरती, मंत्र, ध्यान व मंदिर ध्वनि प्लेयर का पूर्ण अनुभव प्राप्त करें।"
+            titleHindi={t('lockAudioTitle')}
+            descriptionHindi={t('lockAudioDesc')}
           >
             <View style={COMMON_STYLES.card}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={COMMON_STYLES.sectionTitle}>भक्ति संगीत एवं ध्यान नाद</Text>
+                <Text style={COMMON_STYLES.sectionTitle}>{t('homeAudioCardTitle')}</Text>
                 <Pressable onPress={() => router.push('/music')}>
-                  <Text style={styles.linkText}>सभी ट्रैक →</Text>
+                  <Text style={styles.linkText}>{t('allTracks')} →</Text>
                 </Pressable>
               </View>
               <Text style={[COMMON_STYLES.bodyText, { marginTop: 8, fontWeight: '700' }]}>
-                {activeAudioItem.titleHindi}
+                {getAudioTitle(activeAudioItem, language)}
               </Text>
               <Text style={COMMON_STYLES.mutedText}>
-                {activeAudioItem.deityNameHindi} • {activeAudioItem.durationLabel}
+                {getAudioDeityName(activeAudioItem, language)} • {activeAudioItem.durationLabel}
               </Text>
               <View style={[styles.rowGap, { marginTop: 12 }]}>
                 <Pressable onPress={toggleMusicPlay} style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}>
@@ -376,11 +404,11 @@ export default function HomeScreen() {
                     color="#FFFFFF"
                   />
                   <Text style={COMMON_STYLES.primaryBtnText}>
-                    {audioStatus === 'playing' ? 'रोकें (Pause)' : 'सुनें (Play)'}
+                    {audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
                   </Text>
                 </Pressable>
                 <Pressable onPress={openFullPlayer} style={[COMMON_STYLES.outlineBtn, { flex: 1 }]}>
-                  <Text style={COMMON_STYLES.outlineBtnText}>फुल प्लेयर</Text>
+                  <Text style={COMMON_STYLES.outlineBtnText}>{t('homeFullPlayerBtn')}</Text>
                 </Pressable>
               </View>
             </View>
@@ -390,8 +418,8 @@ export default function HomeScreen() {
         {/* Section 7: Daily Rashifal Preview (Protected) */}
         <LockedFeatureWrapper
           variant="card"
-          titleHindi="दैनिक राशिफल (12 राशियाँ) अनलॉक करें"
-          descriptionHindi="करियर, वित्त, संबंध व स्वास्थ्य मार्गदर्शन देखने के लिए अनलॉक करें।"
+          titleHindi={t('lockRashifalTitle')}
+          descriptionHindi={t('lockRashifalDesc')}
         >
           <Pressable
             onPress={() => router.push('/(tabs)/rashifal')}
@@ -399,15 +427,18 @@ export default function HomeScreen() {
           >
             <View style={styles.sectionHeaderRow}>
               <Text style={[COMMON_STYLES.sectionTitle, { flex: 1 }]}>
-                दैनिक राशिफल — {myRashi.nameHindi} ({myRashi.symbol})
+                {t('homeRashifalTitle', {
+                  rashi: getRashiName(myRashi, language),
+                  symbol: myRashi.symbol,
+                })}
               </Text>
               <Ionicons name="chevron-forward" size={20} color={COLORS.secondary} />
             </View>
             <Text style={[COMMON_STYLES.bodyText, { marginTop: 8 }]} numberOfLines={3}>
-              {myRashi.overviewHindi}
+              {getRashiOverview(myRashi, language)}
             </Text>
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 6, fontSize: 12 }]}>
-              सभी 12 राशियाँ देखने के लिए स्पर्श करें (पारंपरिक डेमो मार्गदर्शन)
+              {t('homeRashifalTapHint')}
             </Text>
           </Pressable>
         </LockedFeatureWrapper>
@@ -415,14 +446,14 @@ export default function HomeScreen() {
         {/* Section 8: Quick Weekdays + Primary Pooja Link (Protected) */}
         <LockedFeatureWrapper
           variant="card"
-          titleHindi="वार-वार पूजा एवं पर्व मार्गदर्शिका"
-          descriptionHindi="7 वारों की पूजा और प्रमुख व्रत-पर्व निर्देश अनलॉक करें।"
+          titleHindi={t('lockWeekdaysTitle')}
+          descriptionHindi={t('lockWeekdaysDesc')}
         >
           <View style={COMMON_STYLES.card}>
-            <Text style={COMMON_STYLES.sectionTitle}>सप्ताह के 7 वार एवं प्रमुख पर्व</Text>
+            <Text style={COMMON_STYLES.sectionTitle}>{t('homeWeekdaysTitle')}</Text>
             {primaryGuide && (
               <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-                आज की प्रमुख विधि: {primaryGuide.titleHindi}
+                {t('homePrimaryGuideLabel', { title: getPoojaTitle(primaryGuide, language) })}
               </Text>
             )}
             <View style={styles.chipGrid}>
@@ -441,13 +472,15 @@ export default function HomeScreen() {
                       day.key === ist.weekdayKey && { color: '#FFFFFF' },
                     ]}
                   >
-                    {day.weekdayHindi}
+                    {getWeekdayName(day, language)}
                   </Text>
                 </Pressable>
               ))}
             </View>
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 12 }]}>
-              प्रमुख पर्व: {FESTIVAL_GUIDES.slice(0, 4).map((f) => f.nameHindi).join(' • ')}
+              {t('homeFestivalsLabel', {
+                list: FESTIVAL_GUIDES.slice(0, 4).map((f) => getFestivalName(f, language)).join(' • '),
+              })}
             </Text>
           </View>
         </LockedFeatureWrapper>
@@ -459,18 +492,13 @@ export default function HomeScreen() {
           >
             <Ionicons name="sparkles" size={18} color="#FFFFFF" />
             <Text style={COMMON_STYLES.primaryBtnText}>
-              {user
-                ? '₹1 UPI मैंडेट से 2-दिन ट्रायल अनलॉक करें'
-                : 'लॉगिन करें व 2-दिन ट्रायल शुरू करें'}
+              {user ? t('homeUnlockCtaSignedIn') : t('homeUnlockCtaGuest')}
             </Text>
           </Pressable>
         )}
 
         {hasPremiumAccess && subscription?.isSimulated && (
-          <StateNotice
-            variant="info"
-            message="Dev Simulation सक्रिय है — प्रीमियम सामग्री अनलॉक मोड में दिख रही है।"
-          />
+          <StateNotice variant="info" message={t('homeSimNotice')} />
         )}
       </ScrollView>
     </SafeAreaView>

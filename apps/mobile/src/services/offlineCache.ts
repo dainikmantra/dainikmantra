@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getIstDateContext,
+  type AppLanguage,
   type AuthRefundStatus,
   type DemoUser,
   type DevSubscriptionSimulationState,
@@ -35,6 +36,7 @@ export interface MusicPreferences {
 export interface MobilePersistedState {
   version: 1;
   user: DemoUser | null;
+  preferredLanguage: AppLanguage;
   selectedRashi: RashiKey;
   favoriteSlugs: string[];
   favoriteAudioIds: string[];
@@ -61,6 +63,7 @@ const DEV_SIM_CACHE_KEY = 'dainikmantra_mobile_dev_sim_v1';
 export const DEFAULT_MOBILE_STATE: MobilePersistedState = {
   version: 1,
   user: null,
+  preferredLanguage: 'hi',
   selectedRashi: 'mesh',
   favoriteSlugs: ['gayatri-mantra', 'om-namah-shivaya'],
   favoriteAudioIds: [],
@@ -124,6 +127,8 @@ export async function loadMobileState(): Promise<MobilePersistedState> {
     return {
       version: 1,
       user: parsed.user ?? null,
+      preferredLanguage:
+        parsed.preferredLanguage === 'en' || parsed.user?.preferredLanguage === 'en' ? 'en' : 'hi',
       selectedRashi: parsed.selectedRashi ?? 'mesh',
       favoriteSlugs: Array.isArray(parsed.favoriteSlugs)
         ? parsed.favoriteSlugs

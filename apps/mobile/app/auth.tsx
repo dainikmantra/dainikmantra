@@ -11,16 +11,19 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { hasActiveSubscriptionAccess } from '@dainikmantra/shared';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { OTPVerificationScreen } from '../src/components/auth/OTPVerificationScreen';
 import { PhoneLoginScreen } from '../src/components/auth/PhoneLoginScreen';
 import { DevTestingPanel } from '../src/components/dev/DevTestingPanel';
 import { useMobileState } from '../src/context/MobileStateContext';
+import { useTranslation } from '../src/i18n';
 import { isSupabaseConfigured } from '../src/lib/supabase';
 import { COLORS, COMMON_STYLES } from '../src/lib/theme';
 import { sendPhoneOtp, verifyPhoneOtp } from '../src/services/phoneAuthService';
 
 export default function AuthScreen() {
   const router = useRouter();
+  const { language, setLanguage, t } = useTranslation();
   const {
     user,
     subscription,
@@ -66,7 +69,7 @@ export default function AuthScreen() {
     setInfoMsg(null);
     setSmsBlocked(false);
     setSubmitting(true);
-    const res = await sendPhoneOtp(phoneDigits);
+    const res = await sendPhoneOtp(phoneDigits, language);
     setSubmitting(false);
 
     if (!res.ok) {
@@ -86,7 +89,7 @@ export default function AuthScreen() {
     setErrorMsg(null);
     setInfoMsg(null);
     setResending(true);
-    const res = await sendPhoneOtp(phoneDigits);
+    const res = await sendPhoneOtp(phoneDigits, language);
     setResending(false);
 
     if (!res.ok) {
@@ -96,7 +99,7 @@ export default function AuthScreen() {
     }
 
     setCooldown(res.cooldownSeconds ?? 60);
-    setInfoMsg('नया 6-अंकीय OTP पुनः भेजा गया है।');
+    setInfoMsg(t('otpResentNotice'));
   };
 
   const handleVerifyOtp = async () => {
@@ -107,6 +110,7 @@ export default function AuthScreen() {
       digits: phoneDigits,
       token: otpToken,
       fullName,
+      language,
     });
     setSubmitting(false);
 
@@ -134,6 +138,17 @@ export default function AuthScreen() {
           contentContainerStyle={[COMMON_STYLES.contentContainer, { flexGrow: 1, justifyContent: 'center' }]}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 8 }}>
+            <Pressable
+              onPress={() => setLanguage(language === 'hi' ? 'en' : 'hi')}
+              style={[COMMON_STYLES.softBtn, { paddingVertical: 6, paddingHorizontal: 12 }]}
+            >
+              <Ionicons name="language-outline" size={16} color={COLORS.secondary} />
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.secondary }}>
+                {language === 'hi' ? 'English' : 'हिन्दी'}
+              </Text>
+            </Pressable>
+          </View>
           {step === 'phone' ? (
             <PhoneLoginScreen
               phoneDigits={phoneDigits}

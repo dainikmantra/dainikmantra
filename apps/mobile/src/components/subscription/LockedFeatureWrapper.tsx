@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMobileState } from '../../context/MobileStateContext';
+import { useTranslation } from '../../i18n';
 import { PaywallOverlay } from './PaywallOverlay';
 
 interface LockedFeatureWrapperProps {
@@ -23,6 +24,7 @@ export function LockedFeatureWrapper({
 }: LockedFeatureWrapperProps) {
   const router = useRouter();
   const { hasPremiumAccess, user } = useMobileState();
+  const { t } = useTranslation();
 
   if (hasPremiumAccess) {
     return <>{children}</>;
@@ -45,7 +47,7 @@ export function LockedFeatureWrapper({
         <PaywallOverlay
           titleHindi={titleHindi}
           descriptionHindi={descriptionHindi}
-          ctaLabelHindi={user ? '₹1 में 2-दिन ट्रायल शुरू करें' : 'लॉगिन करें व अनलॉक करें'}
+          ctaLabelHindi={user ? t('paywallCtaTrial') : t('paywallCtaLoginUnlock')}
           onUnlock={openUnlockFlow}
           onBackHome={() => router.replace('/(tabs)')}
         />
@@ -60,7 +62,7 @@ export function LockedFeatureWrapper({
         compact
         titleHindi={titleHindi}
         descriptionHindi={descriptionHindi}
-        ctaLabelHindi={user ? 'अनलॉक करें' : 'लॉगिन व अनलॉक करें'}
+        ctaLabelHindi={user ? t('paywallCtaCompact') : t('paywallCtaLoginUnlock')}
         onUnlock={openUnlockFlow}
       />
     </Pressable>

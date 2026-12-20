@@ -4,8 +4,25 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  getDeityName,
   getIstDateContext,
+  getMantraMeaning,
+  getMantraTitle,
+  getPoojaAartiInfo,
+  getPoojaImportantNotes,
+  getPoojaIntroduction,
+  getPoojaPreparation,
+  getPoojaSamagriName,
+  getPoojaSamagriSubstitution,
+  getPoojaSignificance,
+  getPoojaSourceReference,
+  getPoojaStepInstruction,
+  getPoojaStepTitle,
+  getPoojaTitle,
+  getRelationTraditionLabel,
   getWeekdayInfo,
+  getWeekdayName,
+  getWeekdaySummary,
   WEEKDAYS,
   type WeekdayKey,
 } from '@dainikmantra/shared';
@@ -13,12 +30,14 @@ import { BrandHeader } from '../../src/components/BrandHeader';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
 const VALID_DAYS = new Set<WeekdayKey>(WEEKDAYS.map((w) => w.key));
 
 export default function PoojaScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const params = useLocalSearchParams<{ day?: string; deity?: string }>();
   const ist = getIstDateContext();
 
@@ -62,13 +81,15 @@ export default function PoojaScreen() {
     .map((slug) => getMantraBySlug(slug))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
+  const aartiInfo = activeGuide ? getPoojaAartiInfo(activeGuide, language) : undefined;
+
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
-      <BrandHeader title="दैनिक एवं वार पूजा" showMusicShortcut showDeitiesShortcut />
+      <BrandHeader title={t('poojaHeaderTitle')} showMusicShortcut showDeitiesShortcut />
       <LockedFeatureWrapper
         variant="screen"
-        titleHindi="संपूर्ण दैनिक व वार पूजा विधि अनलॉक करें"
-        descriptionHindi="सभी 7 वारों और 11 देवताओं की पूजा सामग्री, चरणबद्ध विधि और आरती निर्देश हेतु 2-दिन ट्रायल शुरू करें।"
+        titleHindi={t('lockWorshipTitle')}
+        descriptionHindi={t('lockWorshipDesc')}
       >
         <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
         {/* 7 Weekday Pills */}
@@ -83,7 +104,7 @@ export default function PoojaScreen() {
                 style={[styles.dayPill, active && styles.dayPillActive]}
               >
                 <Text style={[styles.dayPillText, active && styles.dayPillTextActive]}>
-                  {day.weekdayHindi} {isToday ? '(आज)' : ''}
+                  {getWeekdayName(day, language)} {isToday ? t('poojaTodaySuffix') : ''}
                 </Text>
               </Pressable>
             );
@@ -92,9 +113,11 @@ export default function PoojaScreen() {
 
         {weekdayInfo && (
           <View style={COMMON_STYLES.card}>
-            <Text style={COMMON_STYLES.sectionTitle}>{weekdayInfo.weekdayHindi} — देव चयन</Text>
+            <Text style={COMMON_STYLES.sectionTitle}>
+              {t('poojaDeitySelectionTitle', { weekday: getWeekdayName(weekdayInfo, language) })}
+            </Text>
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-              {weekdayInfo.traditionalSummaryHindi}
+              {getWeekdaySummary(weekdayInfo, language)}
             </Text>
 
             <ScrollView
@@ -113,11 +136,11 @@ export default function PoojaScreen() {
                     <DeityPortraitView
                       deityId={deity.id}
                       theme={deity.theme}
-                      deityNameHindi={deity.nameHindi}
+                      deityNameHindi={getDeityName(deity, language)}
                     />
-                    <Text style={styles.deityName}>{deity.nameHindi}</Text>
+                    <Text style={styles.deityName}>{getDeityName(deity, language)}</Text>
                     <Text style={styles.deityAssoc} numberOfLines={2}>
-                      {relation.associationLabelHindi}
+                      {getRelationTraditionLabel(relation, language)}
                     </Text>
                   </Pressable>
                 );
@@ -134,63 +157,73 @@ export default function PoojaScreen() {
                   <DeityPortraitView
                     deityId={activeDeity.id}
                     theme={activeDeity.theme}
-                    deityNameHindi={activeDeity.nameHindi}
+                    deityNameHindi={getDeityName(activeDeity, language)}
                   />
                 </View>
                 <View style={{ flex: 1, gap: 6 }}>
-                  <Text style={COMMON_STYLES.sectionTitle}>{activeGuide.titleHindi}</Text>
-                  <Text style={COMMON_STYLES.mutedText}>आराध्य देव: {activeDeity.nameHindi}</Text>
+                  <Text style={COMMON_STYLES.sectionTitle}>{getPoojaTitle(activeGuide, language)}</Text>
+                  <Text style={COMMON_STYLES.mutedText}>
+                    {t('poojaGuideDeityPrefix')} {getDeityName(activeDeity, language)}
+                  </Text>
                   <Pressable
                     onPress={() => router.push(`/deities/${activeDeity.slug}`)}
                     style={COMMON_STYLES.softBtn}
                   >
-                    <Text style={styles.linkText}>संपूर्ण देव परिचय →</Text>
+                    <Text style={styles.linkText}>{t('poojaCompleteIntroLink')}</Text>
                   </Pressable>
                 </View>
               </View>
               <Text style={[COMMON_STYLES.bodyText, { marginTop: 12 }]}>
-                {activeGuide.significanceHindi}
+                {getPoojaSignificance(activeGuide, language)}
               </Text>
               <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
-                {activeGuide.introductionHindi}
+                {getPoojaIntroduction(activeGuide, language)}
               </Text>
             </View>
 
             {/* Preparation & Samagri */}
             <View style={COMMON_STYLES.card}>
-              <Text style={COMMON_STYLES.sectionTitle}>पूर्व तैयारी एवं पूजा सामग्री</Text>
+              <Text style={COMMON_STYLES.sectionTitle}>
+                {t('poojaPreparationTitle')} & {t('poojaSamagriTitle')}
+              </Text>
               <View style={{ marginTop: 10, gap: 6 }}>
-                {activeGuide.preparationHindi.map((prep, idx) => (
+                {getPoojaPreparation(activeGuide, language).map((prep, idx) => (
                   <Text key={idx} style={COMMON_STYLES.bodyText}>
                     • {prep}
                   </Text>
                 ))}
               </View>
               <View style={{ marginTop: 14, gap: 8 }}>
-                {activeGuide.samagriItems.map((item) => (
-                  <View key={item.id} style={styles.samagriRow}>
-                    <Ionicons
-                      name={item.isEssential ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={18}
-                      color={item.isEssential ? COLORS.success : COLORS.textMuted}
-                      style={{ marginTop: 2 }}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemTitle}>
-                        {item.nameHindi} ({item.isEssential ? 'आवश्यक' : 'वैकल्पिक'})
-                      </Text>
-                      {item.substitutionHindi && (
-                        <Text style={COMMON_STYLES.mutedText}>विकल्प: {item.substitutionHindi}</Text>
-                      )}
+                {activeGuide.samagriItems.map((item) => {
+                  const sub = getPoojaSamagriSubstitution(activeGuide.id, item, language);
+                  return (
+                    <View key={item.id} style={styles.samagriRow}>
+                      <Ionicons
+                        name={item.isEssential ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={18}
+                        color={item.isEssential ? COLORS.success : COLORS.textMuted}
+                        style={{ marginTop: 2 }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>
+                          {getPoojaSamagriName(activeGuide.id, item, language)} (
+                          {item.isEssential ? t('essentialBadge') : t('poojaOptionalLabel')})
+                        </Text>
+                        {sub && (
+                          <Text style={COMMON_STYLES.mutedText}>
+                            {t('poojaSubstitutionPrefix')} {sub}
+                          </Text>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             </View>
 
             {/* Step-by-Step Pooja Vidhi */}
             <View style={COMMON_STYLES.card}>
-              <Text style={COMMON_STYLES.sectionTitle}>सरल पूजा विधि (क्रमबद्ध)</Text>
+              <Text style={COMMON_STYLES.sectionTitle}>{t('poojaStepsTitle')}</Text>
               <View style={{ marginTop: 12, gap: 12 }}>
                 {activeGuide.stepsHindi.map((step) => (
                   <View key={step.stepNumber} style={styles.stepBox}>
@@ -198,8 +231,12 @@ export default function PoojaScreen() {
                       <Text style={styles.stepNumText}>{step.stepNumber}</Text>
                     </View>
                     <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={styles.itemTitle}>{step.titleHindi}</Text>
-                      <Text style={COMMON_STYLES.bodyText}>{step.instructionHindi}</Text>
+                      <Text style={styles.itemTitle}>
+                        {getPoojaStepTitle(activeGuide.id, step, language)}
+                      </Text>
+                      <Text style={COMMON_STYLES.bodyText}>
+                        {getPoojaStepInstruction(activeGuide.id, step, language)}
+                      </Text>
                     </View>
                   </View>
                 ))}
@@ -209,34 +246,38 @@ export default function PoojaScreen() {
             {/* Relevant Mantras */}
             {relevantMantras.length > 0 && (
               <View style={COMMON_STYLES.card}>
-                <Text style={COMMON_STYLES.sectionTitle}>संबंधित संस्कृत मंत्र</Text>
+                <Text style={COMMON_STYLES.sectionTitle}>{t('poojaRelevantMantrasTitle')}</Text>
                 <View style={{ marginTop: 12, gap: 14 }}>
                   {relevantMantras.map((m) => (
                     <View key={m.id} style={styles.mantraBox}>
-                      <Text style={styles.itemTitle}>{m.titleHindi}</Text>
+                      <Text style={styles.itemTitle}>{getMantraTitle(m, language)}</Text>
                       <Text style={[COMMON_STYLES.sanskritText, { fontSize: 18, marginTop: 6 }]}>
                         {m.sanskritDevanagari}
                       </Text>
                       <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
-                        <Text style={{ fontWeight: '700', color: COLORS.text }}>उच्चारण: </Text>
+                        <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                          {t('homePronunciationLabel')}:{' '}
+                        </Text>
                         {m.hindiPronunciation}
                       </Text>
                       <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-                        <Text style={{ fontWeight: '700', color: COLORS.text }}>अर्थ: </Text>
-                        {m.hindiMeaning}
+                        <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                          {t('homeMeaningLabel')}:{' '}
+                        </Text>
+                        {getMantraMeaning(m, language)}
                       </Text>
                       <View style={[styles.rowGap, { marginTop: 10 }]}>
                         <Pressable
                           onPress={() => router.push({ pathname: '/(tabs)/jaap', params: { slug: m.slug } })}
                           style={[COMMON_STYLES.primaryBtn, { flex: 1, minHeight: 40, paddingVertical: 8 }]}
                         >
-                          <Text style={COMMON_STYLES.primaryBtnText}>Start Jaap</Text>
+                          <Text style={COMMON_STYLES.primaryBtnText}>{t('homeStartJaapBtn')}</Text>
                         </Pressable>
                         <Pressable
                           onPress={() => router.push(`/mantras/${m.slug}`)}
                           style={[COMMON_STYLES.outlineBtn, { flex: 1, minHeight: 40, paddingVertical: 8 }]}
                         >
-                          <Text style={COMMON_STYLES.outlineBtnText}>संदर्भ व अर्थ</Text>
+                          <Text style={COMMON_STYLES.outlineBtnText}>{t('mantraFullDetailsBtn')}</Text>
                         </Pressable>
                       </View>
                     </View>
@@ -247,18 +288,22 @@ export default function PoojaScreen() {
 
             {/* Aarti, Concluding & Notes */}
             <View style={COMMON_STYLES.card}>
-              <Text style={COMMON_STYLES.sectionTitle}>आरती, समापन एवं स्रोत</Text>
+              <Text style={COMMON_STYLES.sectionTitle}>{t('poojaAartiNotesTitle')}</Text>
               <Text style={[styles.itemTitle, { marginTop: 8 }]}>
-                {activeGuide.aartiInfo.titleHindi} ({activeGuide.aartiInfo.verificationStatus})
+                {aartiInfo?.titleHindi} (
+                {aartiInfo?.verificationStatus === 'VERIFIED'
+                  ? t('verifiedBadge')
+                  : t('needsReviewBadge')}
+                )
               </Text>
               <Text style={[COMMON_STYLES.bodyText, { marginTop: 4 }]}>
-                {activeGuide.aartiInfo.guidanceHindi}
+                {aartiInfo?.guidanceHindi}
               </Text>
               <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>
-                {activeGuide.importantNotesHindi}
+                {getPoojaImportantNotes(activeGuide, language)}
               </Text>
               <Text style={[COMMON_STYLES.mutedText, { marginTop: 8, fontSize: 12 }]}>
-                स्रोत: {activeGuide.sourceReference}
+                {t('sourceLabel')}: {getPoojaSourceReference(activeGuide, language)}
               </Text>
             </View>
           </>

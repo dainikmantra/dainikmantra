@@ -14,6 +14,14 @@ import {
   getAdjacentHoroscopeDates,
   getHoroscopeSignForDateIst,
   getIstDateContext,
+  getRashifalDisclaimer,
+  getRashiCareer,
+  getRashiFinance,
+  getRashiLuckyColour,
+  getRashiName,
+  getRashiOverview,
+  getRashiRelationships,
+  getRashiWellbeing,
   RASHIFAL_DISCLAIMER_HINDI,
   RASHIFAL_LIST,
   type DailyHoroscopeRecord,
@@ -22,10 +30,12 @@ import { BrandHeader } from '../../src/components/BrandHeader';
 import { StateNotice } from '../../src/components/StateNotice';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useMobileState } from '../../src/context/MobileStateContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { fetchRashifalByDateIst } from '../../src/services/contentService';
 
 export default function RashifalScreen() {
+  const { language, t } = useTranslation();
   const { selectedRashi, setSelectedRashi } = useMobileState();
   const ist = getIstDateContext();
   const fallbackStore = useMemo(() => buildDemoHoroscopeStore(), []);
@@ -75,11 +85,11 @@ export default function RashifalScreen() {
 
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
-      <BrandHeader title="दैनिक राशिफल (12 राशियाँ)" showMusicShortcut />
+      <BrandHeader title={t('rashifalHeaderTitle')} showMusicShortcut />
       <LockedFeatureWrapper
         variant="screen"
-        titleHindi="संपूर्ण दैनिक राशिफल अनलॉक करें"
-        descriptionHindi="सभी 12 राशियों का करियर, वित्त, संबंध व स्वास्थ्य विश्लेषण देखने के लिए 2-दिन ट्रायल शुरू करें।"
+        titleHindi={t('lockRashifalTitle')}
+        descriptionHindi={t('lockRashifalDesc')}
       >
         <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
         {cloudNotice && <StateNotice variant="warning" message={cloudNotice} />}
@@ -92,7 +102,7 @@ export default function RashifalScreen() {
             style={[COMMON_STYLES.softBtn, styles.dateNavBtn, !prevDateIst && { opacity: 0.4 }]}
           >
             <Ionicons name="chevron-back" size={14} color={COLORS.secondary} />
-            <Text style={styles.dateBtnText} numberOfLines={1}>पिछला दिन</Text>
+            <Text style={styles.dateBtnText} numberOfLines={1}>{t('rashifalPrevDay')}</Text>
           </Pressable>
 
           <Pressable
@@ -100,7 +110,9 @@ export default function RashifalScreen() {
             style={[COMMON_STYLES.outlineBtn, styles.dateNavBtn]}
           >
             <Text style={[COMMON_STYLES.outlineBtnText, styles.dateCenterText]} numberOfLines={1}>
-              {selectedDateIst === ist.isoDateIst ? `आज (${ist.isoDateIst})` : selectedDateIst}
+              {selectedDateIst === ist.isoDateIst
+                ? t('rashifalTodayDate', { date: ist.isoDateIst })
+                : selectedDateIst}
             </Text>
           </Pressable>
 
@@ -109,7 +121,7 @@ export default function RashifalScreen() {
             disabled={!nextDateIst}
             style={[COMMON_STYLES.softBtn, styles.dateNavBtn, !nextDateIst && { opacity: 0.4 }]}
           >
-            <Text style={styles.dateBtnText} numberOfLines={1}>अगला दिन</Text>
+            <Text style={styles.dateBtnText} numberOfLines={1}>{t('rashifalNextDay')}</Text>
             <Ionicons name="chevron-forward" size={14} color={COLORS.secondary} />
           </Pressable>
         </View>
@@ -129,8 +141,10 @@ export default function RashifalScreen() {
                     {rashi.symbol}
                   </Text>
                 </View>
-                <Text style={styles.rashiName}>{rashi.nameHindi}</Text>
-                <Text style={styles.rashiEng}>{rashi.nameEnglish}</Text>
+                <Text style={styles.rashiName}>{getRashiName(rashi, language)}</Text>
+                <Text style={styles.rashiEng}>
+                  {language === 'en' ? rashi.nameHindi : rashi.nameEnglish}
+                </Text>
               </Pressable>
             );
           })}
@@ -140,21 +154,21 @@ export default function RashifalScreen() {
         {loading && !result ? (
           <View style={[COMMON_STYLES.card, { alignItems: 'center', padding: 28 }]}>
             <ActivityIndicator color={COLORS.primary} />
-            <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>राशिफल लोड हो रहा है...</Text>
+            <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>{t('loading')}</Text>
           </View>
         ) : !result ? (
           <View style={COMMON_STYLES.card}>
             <Text style={COMMON_STYLES.sectionTitle}>
-              {selectedDateIst} (IST) के लिए राशिफल उपलब्ध नहीं है
+              {selectedDateIst} (IST)
             </Text>
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>
-              पुरानी तिथि के फल को आज के भविष्यफल के रूप में नहीं दिखाया जाता।
+              {t('rashifalEmptyNotice', { date: selectedDateIst })}
             </Text>
             <Pressable
               onPress={() => setSelectedDateIst(ist.isoDateIst)}
               style={[COMMON_STYLES.primaryBtn, { marginTop: 12 }]}
             >
-              <Text style={COMMON_STYLES.primaryBtnText}>आज के राशिफल पर जाएँ</Text>
+              <Text style={COMMON_STYLES.primaryBtnText}>{t('rashifalBackTodayBtn')}</Text>
             </Pressable>
           </View>
         ) : (
@@ -170,38 +184,45 @@ export default function RashifalScreen() {
             <Text style={COMMON_STYLES.mutedText}>{result.item.elementHindi}</Text>
 
             <Text style={[COMMON_STYLES.bodyText, { marginTop: 12 }]}>
-              {result.item.overviewHindi}
+              {getRashiOverview(result.item, language)}
             </Text>
 
             <View style={styles.sectionBox}>
-              <Text style={styles.subHeading}>कार्य एवं व्यवसाय (Career)</Text>
-              <Text style={COMMON_STYLES.bodyText}>{result.item.careerHindi}</Text>
+              <Text style={styles.subHeading}>{t('rashifalCareerHeading')}</Text>
+              <Text style={COMMON_STYLES.bodyText}>{getRashiCareer(result.item, language)}</Text>
             </View>
             <View style={styles.sectionBox}>
-              <Text style={styles.subHeading}>आर्थिक स्थिति (Finance)</Text>
-              <Text style={COMMON_STYLES.bodyText}>{result.item.financeHindi}</Text>
+              <Text style={styles.subHeading}>{t('rashifalFinanceHeading')}</Text>
+              <Text style={COMMON_STYLES.bodyText}>{getRashiFinance(result.item, language)}</Text>
             </View>
             <View style={styles.sectionBox}>
-              <Text style={styles.subHeading}>परिवार एवं संबंध (Relationships)</Text>
-              <Text style={COMMON_STYLES.bodyText}>{result.item.relationshipsHindi}</Text>
+              <Text style={styles.subHeading}>{t('rashifalRelationshipsHeading')}</Text>
+              <Text style={COMMON_STYLES.bodyText}>{getRashiRelationships(result.item, language)}</Text>
             </View>
             <View style={styles.sectionBox}>
-              <Text style={styles.subHeading}>स्वास्थ्य एवं मन (Wellbeing)</Text>
-              <Text style={COMMON_STYLES.bodyText}>{result.item.wellbeingHindi}</Text>
+              <Text style={styles.subHeading}>{t('rashifalWellbeingHeading')}</Text>
+              <Text style={COMMON_STYLES.bodyText}>{getRashiWellbeing(result.item, language)}</Text>
             </View>
 
             <View style={styles.luckyRow}>
-              <Text style={styles.luckyText}>शुभ रंग: {result.item.luckyColourHindi}</Text>
-              <Text style={styles.luckyText}>शुभ अंक: {result.item.luckyNumber}</Text>
+              <Text style={styles.luckyText}>
+                {t('rashifalLuckyColour')} {getRashiLuckyColour(result.item, language)}
+              </Text>
+              <Text style={styles.luckyText}>
+                {t('rashifalLuckyNumber')} {result.item.luckyNumber}
+              </Text>
             </View>
 
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 12, fontSize: 12 }]}>
-              स्रोत: {result.record.sourceLabelHindi}
+              {t('sourceLabel')}: {result.record.sourceLabelHindi}
             </Text>
           </View>
         )}
 
-        <StateNotice variant="warning" message={RASHIFAL_DISCLAIMER_HINDI} />
+        <StateNotice
+          variant="warning"
+          message={getRashifalDisclaimer(RASHIFAL_DISCLAIMER_HINDI, language)}
+        />
         </ScrollView>
       </LockedFeatureWrapper>
     </SafeAreaView>

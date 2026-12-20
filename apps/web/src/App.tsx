@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppStateProvider } from './context/AppStateContext';
 import { ContentProvider } from './context/ContentContext';
+import { LanguageProvider } from './i18n';
 import { AuthPage } from './pages/AuthPage';
 import { DeitiesPage } from './pages/DeitiesPage';
 import { DeityDetailsPage } from './pages/DeityDetailsPage';
@@ -16,12 +17,14 @@ import { PoojaPage } from './pages/PoojaPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RashifalPage } from './pages/RashifalPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
   return (
     <ContentProvider>
       <AppStateProvider>
-        <BrowserRouter>
+        <LanguageProvider>
+          <BrowserRouter>
           <Layout>
             <Routes>
               <Route path="/" element={<HomePage />} />
@@ -39,6 +42,7 @@ export function App() {
               <Route path="/music" element={<MusicPage />} />
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               <Route
                 path="/profile"
                 element={
@@ -54,7 +58,8 @@ export function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Layout>
-        </BrowserRouter>
+          </BrowserRouter>
+        </LanguageProvider>
       </AppStateProvider>
     </ContentProvider>
   );

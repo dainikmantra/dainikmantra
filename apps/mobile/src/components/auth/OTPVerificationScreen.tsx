@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTranslation } from '../../i18n';
 import { BRAND_LOGO_ASSET } from '../../lib/mediaAssets';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../lib/theme';
 import { maskIndianPhone } from '../../services/phoneAuthService';
@@ -41,19 +42,21 @@ export function OTPVerificationScreen({
   onResend,
   onChangeNumber,
 }: OTPVerificationScreenProps) {
+  const { t } = useTranslation();
+
   return (
     <View style={COMMON_STYLES.card}>
       <View style={styles.header}>
         <Image source={BRAND_LOGO_ASSET} style={styles.logo} resizeMode="contain" />
-        <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 8 }]}>6-अंकीय OTP दर्ज करें</Text>
+        <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 8 }]}>{t('otpHeading')}</Text>
         <Text style={[COMMON_STYLES.mutedText, { textAlign: 'center', marginTop: 4 }]}>
-          {maskIndianPhone(phoneDigits)} पर भेजा गया सत्यापन कोड नीचे दर्ज करें।
+          {t('otpSentSubtitle', { phone: maskIndianPhone(phoneDigits) })}
         </Text>
       </View>
 
       <View style={{ gap: 12 }}>
         <View style={{ gap: 4 }}>
-          <Text style={styles.label}>OTP कोड (6 अंक)</Text>
+          <Text style={styles.label}>{t('otpInputLabel')}</Text>
           <TextInput
             style={[COMMON_STYLES.input, styles.otpInput]}
             placeholder="• • • • • •"
@@ -80,7 +83,7 @@ export function OTPVerificationScreen({
           ) : (
             <Ionicons name="shield-checkmark-outline" size={20} color="#FFFFFF" />
           )}
-          <Text style={COMMON_STYLES.primaryBtnText}>OTP सत्यापित करें</Text>
+          <Text style={COMMON_STYLES.primaryBtnText}>{t('otpVerifyBtn')}</Text>
         </Pressable>
 
         <View style={styles.actionsRow}>
@@ -100,14 +103,14 @@ export function OTPVerificationScreen({
             )}
             <Text style={styles.actionText}>
               {cooldownSeconds > 0
-                ? `पुनः भेजें (${cooldownSeconds}s)`
-                : 'पुनः OTP भेजें'}
+                ? t('otpResendCountdown', { seconds: cooldownSeconds })
+                : t('otpResendBtn')}
             </Text>
           </Pressable>
 
           <Pressable onPress={onChangeNumber} style={[COMMON_STYLES.outlineBtn, { flex: 1 }]}>
             <Ionicons name="create-outline" size={16} color={COLORS.secondary} />
-            <Text style={COMMON_STYLES.outlineBtnText}>नंबर बदलें</Text>
+            <Text style={COMMON_STYLES.outlineBtnText}>{t('otpChangeNumberBtn')}</Text>
           </Pressable>
         </View>
       </View>

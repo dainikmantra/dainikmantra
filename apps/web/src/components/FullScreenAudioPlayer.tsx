@@ -12,8 +12,14 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { BHAKTI_AUDIO_CATEGORIES } from '@dainikmantra/shared';
+import {
+  BHAKTI_AUDIO_CATEGORIES,
+  getAudioDeityName,
+  getAudioTitle,
+  getBhaktiCategoryLabel,
+} from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
+import { useTranslation } from '../i18n';
 import { DeityPortrait } from './DeityPortrait';
 
 function formatAudioTime(seconds: number): string {
@@ -26,6 +32,7 @@ function formatAudioTime(seconds: number): string {
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5] as const;
 
 export function FullScreenAudioPlayer() {
+  const { language, t } = useTranslation();
   const {
     activeAudioItem,
     audioStatus,
@@ -80,14 +87,14 @@ export function FullScreenAudioPlayer() {
     >
       <div className="container" style={{ maxWidth: 680 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <span className="badge">भक्ति संगीत • Full Player</span>
+          <span className="badge">{t('navMusic')} • {t('homeFullPlayerBtn')}</span>
           <button
             type="button"
             className="btn btn-soft btn-sm"
             onClick={closeFullPlayer}
-            aria-label="Minimize full-screen player"
+            aria-label={t('musicCollapsePlayer')}
           >
-            <Minimize2 size={16} /> छोटा करें <X size={16} />
+            <Minimize2 size={16} /> {t('musicCollapsePlayer')} <X size={16} />
           </button>
         </div>
 
@@ -96,21 +103,21 @@ export function FullScreenAudioPlayer() {
             <DeityPortrait
               deityId={activeAudioItem.deityId}
               theme={activeAudioItem.deityTheme}
-              deityNameHindi={activeAudioItem.deityNameHindi}
+              deityNameHindi={getAudioDeityName(activeAudioItem, language)}
               variant="feature"
               priority
             />
           </div>
 
           <span className="badge badge-soft" style={{ marginBottom: 8 }}>
-            {categoryMeta?.labelHindi ?? activeAudioItem.category} • {activeAudioItem.language}
+            {categoryMeta ? getBhaktiCategoryLabel(categoryMeta, language) : activeAudioItem.category} • {activeAudioItem.language}
           </span>
 
           <h2 className="section-title" style={{ margin: '6px 0 4px', fontSize: '1.55rem' }}>
-            {activeAudioItem.titleHindi}
+            {getAudioTitle(activeAudioItem, language)}
           </h2>
           <div style={{ color: 'var(--color-text-muted)', fontSize: '0.96rem', marginBottom: 18 }}>
-            {activeAudioItem.deityNameHindi} • {activeAudioItem.sourceInfo}
+            {getAudioDeityName(activeAudioItem, language)} • {activeAudioItem.sourceInfo}
           </div>
 
           {audioError && (
@@ -165,7 +172,7 @@ export function FullScreenAudioPlayer() {
               onClick={toggleMusicPlay}
             >
               {audioStatus === 'playing' ? <Pause size={20} /> : <Play size={20} />}
-              {audioStatus === 'playing' ? 'Pause' : 'Play'}
+              {audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
             </button>
 
             <button
@@ -190,7 +197,9 @@ export function FullScreenAudioPlayer() {
           {/* Speed & Volume */}
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 14, marginBottom: 18, padding: '12px 14px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-bg)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>गति (Speed):</span>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>
+                {t('musicSpeedLabel')}
+              </span>
               {SPEED_OPTIONS.map((rate) => (
                 <button
                   key={rate}
@@ -227,7 +236,7 @@ export function FullScreenAudioPlayer() {
               className={`btn btn-sm ${favored ? 'btn-secondary' : 'btn-outline'}`}
             >
               <Heart size={16} fill={favored ? '#FFFFFF' : 'none'} />
-              {favored ? 'पसंदीदा में सहेजा गया' : 'Add to Favourites'}
+              {favored ? t('mantraRemoveFavorite') : t('mantraAddFavorite')}
             </button>
 
             {activeAudioItem.downloadPermitted && (
@@ -237,7 +246,7 @@ export function FullScreenAudioPlayer() {
                 className="btn btn-outline btn-sm"
               >
                 <Download size={16} />
-                Download Audio ({activeAudioItem.downloadFilename})
+                {t('musicDownloadAudioBtn')} ({activeAudioItem.downloadFilename})
               </button>
             )}
           </div>

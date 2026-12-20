@@ -2,16 +2,28 @@ import React from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  getDeityName,
+  getMantraDeityName,
+  getMantraExplanation,
+  getMantraMeaning,
+  getMantraRepetitionNote,
+  getMantraSourceReference,
+  getMantraTitle,
+  getMantraTraditionContext,
+} from '@dainikmantra/shared';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
 import { StateNotice } from '../../src/components/StateNotice';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
 export default function MantraDetailsScreen() {
   const { slug } = useLocalSearchParams<{ slug?: string }>();
   const router = useRouter();
+  const { language, t } = useTranslation();
   const { mantras, getMantraBySlug, getDeityById, getPoojaGuideByDeityId } =
     useDevotionalContent();
   const { isFavorite, toggleFavorite } = useMobileState();
@@ -25,15 +37,21 @@ export default function MantraDetailsScreen() {
 
   const handleShareMantra = () => {
     void Share.share({
-      message: `${mantra.titleHindi}\n\n${mantra.sanskritDevanagari}\n\nउच्चारण: ${mantra.hindiPronunciation}\nअर्थ: ${mantra.hindiMeaning}\n\n— DainikMantra (हर दिन, हर मंत्र, हर आस्था)`,
+      message: t('mantraShareMessage', {
+        title: getMantraTitle(mantra, language),
+        sanskrit: mantra.sanskritDevanagari,
+        pronunciation: mantra.hindiPronunciation,
+        meaning: getMantraMeaning(mantra, language),
+        tagline: language === 'en' ? t('brandTaglineEnglish') : t('brandTagline'),
+      }),
     }).catch(() => {});
   };
 
   return (
     <LockedFeatureWrapper
       variant="screen"
-      titleHindi="मंत्र विवरण एवं शब्दार्थ अनलॉक करें"
-      descriptionHindi="पूर्ण शब्दार्थ, विस्तृत व्याख्या, स्रोत और जप सुविधा हेतु 2-दिन का निःशुल्क ट्रायल शुरू करें।"
+      titleHindi={t('lockMantrasTitle')}
+      descriptionHindi={t('lockMantrasDesc')}
     >
       <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
       <View style={COMMON_STYLES.cardHighlight}>
@@ -42,19 +60,21 @@ export default function MantraDetailsScreen() {
             <DeityPortraitView
               deityId={mantra.deityId}
               theme={mantra.deityTheme}
-              deityNameHindi={mantra.deityHindi}
+              deityNameHindi={getMantraDeityName(mantra, language)}
               height={96}
             />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <View style={COMMON_STYLES.badge}>
               <Text style={COMMON_STYLES.badgeText}>
-                {mantra.verificationStatus === 'VERIFIED' ? '✓ VERIFIED' : 'NEEDS_REVIEW'} • {mantra.sourceType}
+                {mantra.verificationStatus === 'VERIFIED' ? t('verifiedBadge') : t('needsReviewBadge')} • {mantra.sourceType}
               </Text>
             </View>
-            <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 4 }]}>{mantra.titleHindi}</Text>
+            <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 4 }]}>
+              {getMantraTitle(mantra, language)}
+            </Text>
             <Text style={COMMON_STYLES.mutedText}>
-              {mantra.deityHindi} ({mantra.titleEnglish})
+              {getMantraDeityName(mantra, language)} ({language === 'en' ? mantra.titleHindi : mantra.titleEnglish})
             </Text>
           </View>
         </View>
@@ -64,19 +84,19 @@ export default function MantraDetailsScreen() {
         </View>
 
         <Text style={[COMMON_STYLES.bodyText, { marginTop: 14 }]}>
-          <Text style={{ fontWeight: '700' }}>हिंदी उच्चारण: </Text>
+          <Text style={{ fontWeight: '700' }}>{t('homePronunciationLabel')}: </Text>
           {mantra.hindiPronunciation}
         </Text>
 
         <Text style={[COMMON_STYLES.bodyText, { marginTop: 10 }]}>
-          <Text style={{ fontWeight: '700' }}>सरल हिंदी अर्थ: </Text>
-          {mantra.hindiMeaning}
+          <Text style={{ fontWeight: '700' }}>{t('homeMeaningLabel')}: </Text>
+          {getMantraMeaning(mantra, language)}
         </Text>
       </View>
 
       {mantra.wordByWordMeaningHindi.length > 0 && (
         <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>शब्दार्थ (Word-by-Word Meaning)</Text>
+          <Text style={COMMON_STYLES.sectionTitle}>{t('mantraWordByWordTitle')}</Text>
           <View style={{ marginTop: 10, gap: 8 }}>
             {mantra.wordByWordMeaningHindi.map((wm, idx) => (
               <View key={idx} style={styles.wordRow}>
@@ -89,25 +109,25 @@ export default function MantraDetailsScreen() {
       )}
 
       <View style={COMMON_STYLES.card}>
-        <Text style={COMMON_STYLES.sectionTitle}>विस्तृत व्याख्या एवं संदर्भ</Text>
+        <Text style={COMMON_STYLES.sectionTitle}>{t('mantraDetailedExplanationTitle')}</Text>
         <Text style={[COMMON_STYLES.bodyText, { marginTop: 8 }]}>
-          {mantra.detailedExplanationHindi}
+          {getMantraExplanation(mantra, language)}
         </Text>
         <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>
-          <Text style={{ fontWeight: '700', color: COLORS.text }}>पारंपरिक संदर्भ: </Text>
-          {mantra.traditionalContextHindi}
+          <Text style={{ fontWeight: '700', color: COLORS.text }}>{t('traditionalContextLabel')}: </Text>
+          {getMantraTraditionContext(mantra, language)}
         </Text>
         <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>
-          <Text style={{ fontWeight: '700', color: COLORS.text }}>स्रोत: </Text>
-          {mantra.sourceTitleHindi} — {mantra.sourceReference}
+          <Text style={{ fontWeight: '700', color: COLORS.text }}>{t('sourceLabel')}: </Text>
+          {getMantraSourceReference(mantra, language)}
         </Text>
-        {mantra.traditionNotesHindi && (
+        {mantra.traditionNotesHindi && language === 'hi' && (
           <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
             {mantra.traditionNotesHindi}
           </Text>
         )}
         <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>
-          जप सुझाव ({mantra.suggestedCount}): {mantra.repetitionGuidanceNoteHindi}
+          ({mantra.suggestedCount}) {getMantraRepetitionNote(mantra, language)}
         </Text>
       </View>
 
@@ -115,8 +135,8 @@ export default function MantraDetailsScreen() {
         variant="info"
         message={
           mantra.audioUrl
-            ? 'इस मंत्र का उच्चारण ऑडियो उपलब्ध है।'
-            : 'उच्चारण ऑडियो जल्द उपलब्ध होगा — असत्यापित ऑडियो प्रकाशित नहीं किया गया है।'
+            ? `${t('mantraAudioLabel')} ${getMantraTitle(mantra, language)}`
+            : `${t('mantraAudioLabel')} ${t('mantraAudioPending')}`
         }
       />
 
@@ -127,7 +147,7 @@ export default function MantraDetailsScreen() {
         >
           <Ionicons name="sparkles" size={18} color="#FFFFFF" />
           <Text style={COMMON_STYLES.primaryBtnText}>
-            Start Jaap ({mantra.suggestedCount} बार जप शुरू करें)
+            {t('mantraStartJaapWithCount', { count: mantra.suggestedCount })}
           </Text>
         </Pressable>
 
@@ -142,17 +162,17 @@ export default function MantraDetailsScreen() {
               color={COLORS.secondary}
             />
             <Text style={COMMON_STYLES.outlineBtnText}>
-              {favored ? 'पसंदीदा से हटाएँ' : 'पसंदीदा में जोड़ें'}
+              {favored ? t('mantraRemoveFavorite') : t('mantraAddFavorite')}
             </Text>
           </Pressable>
 
           <Pressable
             onPress={handleShareMantra}
             style={[COMMON_STYLES.softBtn, { paddingHorizontal: 14 }]}
-            accessibilityLabel="मंत्र साझा करें"
+            accessibilityLabel={t('share')}
           >
             <Ionicons name="share-social-outline" size={18} color={COLORS.secondary} />
-            <Text style={styles.linkText}>साझा करें</Text>
+            <Text style={styles.linkText}>{t('share')}</Text>
           </Pressable>
         </View>
 
@@ -161,7 +181,9 @@ export default function MantraDetailsScreen() {
             onPress={() => router.push(`/deities/${deity.slug}`)}
             style={COMMON_STYLES.softBtn}
           >
-            <Text style={styles.linkText}>{deity.nameHindi} पूजा विधि व संपूर्ण परिचय →</Text>
+            <Text style={styles.linkText}>
+              {t('mantraDeityGuideLink', { deity: getDeityName(deity, language) })}
+            </Text>
           </Pressable>
         )}
       </View>

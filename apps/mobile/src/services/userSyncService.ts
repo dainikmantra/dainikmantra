@@ -55,7 +55,7 @@ export async function fetchCloudUserState(
 
     const selectedRashi = (prefsRow?.selected_rashi ?? 'mesh') as RashiKey;
     const preferredLanguage =
-      (profileRow?.preferred_language ?? prefsRow?.preferred_language ?? 'hi') === 'en'
+      (prefsRow?.preferred_language ?? profileRow?.preferred_language ?? 'hi') === 'en'
         ? 'en'
         : 'hi';
 

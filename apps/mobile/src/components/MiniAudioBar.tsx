@@ -1,10 +1,13 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { getAudioDeityName, getAudioTitle } from '@dainikmantra/shared';
 import { useMobileState } from '../context/MobileStateContext';
+import { useTranslation } from '../i18n';
 import { COLORS, RADIUS } from '../lib/theme';
 
 export function MiniAudioBar() {
+  const { language, t } = useTranslation();
   const {
     activeAudioItem,
     audioStatus,
@@ -30,10 +33,10 @@ export function MiniAudioBar() {
         <Ionicons name="musical-notes" size={20} color={COLORS.primary} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={1}>
-            {activeAudioItem.titleHindi}
+            {getAudioTitle(activeAudioItem, language)}
           </Text>
           <Text style={styles.subtitle} numberOfLines={1}>
-            {audioError ? audioError : activeAudioItem.deityNameHindi}
+            {audioError ? audioError : getAudioDeityName(activeAudioItem, language)}
           </Text>
         </View>
       </Pressable>
@@ -42,7 +45,7 @@ export function MiniAudioBar() {
         <Pressable
           onPress={toggleMusicPlay}
           style={styles.playBtn}
-          accessibilityLabel={audioStatus === 'playing' ? 'रोकें' : 'चलाएँ'}
+          accessibilityLabel={audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
         >
           <Ionicons
             name={audioStatus === 'playing' ? 'pause' : 'play'}
@@ -53,14 +56,14 @@ export function MiniAudioBar() {
         <Pressable
           onPress={() => playNextTrack()}
           style={styles.iconBtn}
-          accessibilityLabel="अगला ट्रैक"
+          accessibilityLabel={t('next')}
         >
           <Ionicons name="play-skip-forward" size={18} color={COLORS.secondary} />
         </Pressable>
         <Pressable
           onPress={stopMusic}
           style={styles.iconBtn}
-          accessibilityLabel="प्लेयर बंद करें"
+          accessibilityLabel={t('musicHideMiniPlayer')}
         >
           <Ionicons name="close" size={18} color={COLORS.textMuted} />
         </Pressable>
