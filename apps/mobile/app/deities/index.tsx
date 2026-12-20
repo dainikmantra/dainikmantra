@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FESTIVAL_GUIDES, WEEKDAYS, type WeekdayInfo } from '@dainikmantra/shared';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
@@ -11,7 +12,12 @@ export default function DeitiesDirectoryScreen() {
   const { deities, weekdayRelations } = useDevotionalContent();
 
   return (
-    <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
+    <LockedFeatureWrapper
+      variant="screen"
+      titleHindi="प्रमुख देवी-देवता परिचय अनलॉक करें"
+      descriptionHindi="सभी देवताओं का पौराणिक महत्व, व्रत व पूजा निर्देश देखने के लिए 2-दिन ट्रायल शुरू करें।"
+    >
+      <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
       <Text style={COMMON_STYLES.sectionSubtitle}>
         अपनी श्रद्धा के अनुसार किसी भी देवता का संपूर्ण विवरण, पूजा विधि और मंत्र देखें
       </Text>
@@ -67,7 +73,8 @@ export default function DeitiesDirectoryScreen() {
           ))}
         </View>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </LockedFeatureWrapper>
   );
 }
 

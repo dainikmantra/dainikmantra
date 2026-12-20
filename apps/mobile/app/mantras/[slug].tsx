@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
 import { StateNotice } from '../../src/components/StateNotice';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
@@ -29,7 +30,12 @@ export default function MantraDetailsScreen() {
   };
 
   return (
-    <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
+    <LockedFeatureWrapper
+      variant="screen"
+      titleHindi="मंत्र विवरण एवं शब्दार्थ अनलॉक करें"
+      descriptionHindi="पूर्ण शब्दार्थ, विस्तृत व्याख्या, स्रोत और जप सुविधा हेतु 2-दिन का निःशुल्क ट्रायल शुरू करें।"
+    >
+      <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
       <View style={COMMON_STYLES.cardHighlight}>
         <View style={styles.headerRow}>
           <View style={{ width: 76 }}>
@@ -159,7 +165,8 @@ export default function MantraDetailsScreen() {
           </Pressable>
         )}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </LockedFeatureWrapper>
   );
 }
 

@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   buildDemoHoroscopeStore,
   getAdjacentHoroscopeDates,
@@ -20,6 +20,7 @@ import {
 } from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
 import { StateNotice } from '../../src/components/StateNotice';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { fetchRashifalByDateIst } from '../../src/services/contentService';
@@ -75,7 +76,12 @@ export default function RashifalScreen() {
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
       <BrandHeader title="दैनिक राशिफल (12 राशियाँ)" showMusicShortcut />
-      <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
+      <LockedFeatureWrapper
+        variant="screen"
+        titleHindi="संपूर्ण दैनिक राशिफल अनलॉक करें"
+        descriptionHindi="सभी 12 राशियों का करियर, वित्त, संबंध व स्वास्थ्य विश्लेषण देखने के लिए 2-दिन ट्रायल शुरू करें।"
+      >
+        <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
         {cloudNotice && <StateNotice variant="warning" message={cloudNotice} />}
 
         {/* Date Navigation */}
@@ -196,7 +202,8 @@ export default function RashifalScreen() {
         )}
 
         <StateNotice variant="warning" message={RASHIFAL_DISCLAIMER_HINDI} />
-      </ScrollView>
+        </ScrollView>
+      </LockedFeatureWrapper>
     </SafeAreaView>
   );
 }

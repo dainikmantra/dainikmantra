@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   getDeityImageMeta,
   selectDailyDeityImage,

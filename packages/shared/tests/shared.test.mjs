@@ -16,6 +16,7 @@ const {
   DEITY_IMAGES,
   DEITY_WEEKDAY_RELATIONS,
   FESTIVAL_GUIDES,
+  formatSubscriptionStatusHindi,
   getAartiAudio,
   getAdjacentHoroscopeDates,
   getAudioById,
@@ -28,6 +29,7 @@ const {
   getPoojaGuideByDeityId,
   getUpcomingDarshanSchedule,
   getWeekdaysForDeity,
+  hasActiveSubscriptionAccess,
   MANTRA_CATEGORIES,
   MUSIC_CATEGORIES,
   POOJA_GUIDES,
@@ -328,4 +330,43 @@ test('Shared mediaUrl resolver works across Web local assets, Supabase Storage U
     resolveMediaUrl('https://cdn.example.com/aarti.mp3'),
     'https://cdn.example.com/aarti.mp3'
   );
+});
+
+test('Subscription entitlement helper enforces trial/active windows and locks unpaid states', () => {
+  const nowMs = Date.parse('2026-12-18T12:00:00.000Z');
+  const futureIso = '2026-12-20T12:00:00.000Z';
+  const pastIso = '2026-12-17T12:00:00.000Z';
+
+  assert.equal(
+    hasActiveSubscriptionAccess(
+      { subscriptionStatus: 'trial', trialEndDate: futureIso, subscriptionEndDate: null },
+      nowMs
+    ),
+    true
+  );
+  assert.equal(
+    hasActiveSubscriptionAccess(
+      { subscriptionStatus: 'trial', trialEndDate: pastIso, subscriptionEndDate: null },
+      nowMs
+    ),
+    false
+  );
+  assert.equal(
+    hasActiveSubscriptionAccess(
+      { subscriptionStatus: 'active', trialEndDate: null, subscriptionEndDate: futureIso },
+      nowMs
+    ),
+    true
+  );
+  for (const lockedStatus of ['free', 'pending', 'expired', 'cancelled', 'halted']) {
+    assert.equal(
+      hasActiveSubscriptionAccess(
+        { subscriptionStatus: lockedStatus, trialEndDate: futureIso, subscriptionEndDate: futureIso },
+        nowMs
+      ),
+      false
+    );
+    assert.ok(formatSubscriptionStatusHindi(lockedStatus).length > 3);
+  }
+  assert.equal(hasActiveSubscriptionAccess(null, nowMs), false);
 });

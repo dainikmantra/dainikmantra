@@ -1,8 +1,11 @@
 /**
- * Translates raw Supabase, PostgREST, Auth, and network error messages into
+ * Translates raw Supabase, PostgREST, Phone Auth, and payment errors into
  * calm, user-friendly Hindi messages so technical internals never reach users.
  */
-export function humanizeBackendError(err: unknown, fallbackHindi = 'सेवा से जुड़ने में अस्थायी समस्या हुई।'): string {
+export function humanizeBackendError(
+  err: unknown,
+  fallbackHindi = 'सेवा से जुड़ने में अस्थायी समस्या हुई। कृपया पुनः प्रयास करें।'
+): string {
   const raw =
     typeof err === 'string'
       ? err
@@ -32,35 +35,39 @@ export function humanizeBackendError(err: unknown, fallbackHindi = 'सेवा
     lower.includes('refresh_token') ||
     lower.includes('pgrst301')
   ) {
-    return 'आपका लॉगिन सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।';
+    return 'आपका लॉगिन सत्र समाप्त हो गया है। कृपया मोबाइल नंबर व OTP से पुनः लॉगिन करें।';
   }
 
-  if (lower.includes('otp_expired') || lower.includes('expired') || lower.includes('token has expired')) {
-    return 'यह ईमेल सत्यापन या रीसेट लिंक समाप्त हो चुका है। कृपया ऐप से नया लिंक मँगवाएँ या सीधे लॉगिन करें।';
+  if (lower.includes('otp_expired') || lower.includes('token has expired') || lower.includes('expired')) {
+    return 'यह OTP समाप्त हो चुका है। कृपया "पुनः OTP भेजें" पर टैप करें।';
   }
 
-  if (lower.includes('pkce') || lower.includes('code verifier') || lower.includes('both auth code and code verifier')) {
-    return 'सत्यापन लिंक किसी दूसरे डिवाइस/ब्राउज़र सत्र से खुला प्रतीत होता है। यदि आपका ईमेल सत्यापित हो चुका है, तो सीधे ईमेल व पासवर्ड से लॉगिन करें।';
+  if (
+    lower.includes('invalid otp') ||
+    lower.includes('token is invalid') ||
+    lower.includes('invalid token') ||
+    lower.includes('otp') && lower.includes('invalid')
+  ) {
+    return 'दर्ज किया गया 6-अंकीय OTP सही नहीं है। कृपया पुनः जांचें।';
   }
 
-  if (lower.includes('invalid login credentials')) {
-    return 'ईमेल या पासवर्ड सही नहीं है। कृपया पुनः जांचें।';
+  if (
+    lower.includes('sms') ||
+    lower.includes('phone provider') ||
+    lower.includes('unsupported phone provider') ||
+    lower.includes('twilio') ||
+    lower.includes('phone signups are disabled') ||
+    lower.includes('phone logins are disabled')
+  ) {
+    return 'लाइव SMS प्रदाता अभी कॉन्फ़िगर नहीं है। टेस्टिंग के लिए Supabase Test Phone Numbers या डेवलपमेंट सिमुलेशन मोड का उपयोग करें।';
   }
 
-  if (lower.includes('email not confirmed')) {
-    return 'कृपया पहले अपने ईमेल पर भेजे गए सत्यापन लिंक पर क्लिक करें।';
-  }
-
-  if (lower.includes('user already registered') || lower.includes('already exists')) {
-    return 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें।';
-  }
-
-  if (lower.includes('rate limit') || lower.includes('too many requests')) {
-    return 'सुरक्षा सीमा के कारण कृपया कुछ क्षण रुककर पुनः प्रयास करें।';
+  if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('over_sms_send_rate_limit')) {
+    return 'सुरक्षा सीमा के कारण कृपया 60 सेकंड प्रतीक्षा करके पुनः प्रयास करें।';
   }
 
   if (lower.includes('row-level security') || lower.includes('permission denied')) {
-    return 'इस कार्य के लिए मान्य लॉगिन सत्र आवश्यक है। कृपया लॉगिन करें।';
+    return 'इस कार्य के लिए मान्य लॉगिन सत्र आवश्यक है। कृपया पुनः लॉगिन करें।';
   }
 
   return fallbackHindi;

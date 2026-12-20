@@ -10,11 +10,12 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BRAND } from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
 import { CircularProgressSvg } from '../../src/components/CircularProgressSvg';
 import { StateNotice } from '../../src/components/StateNotice';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
@@ -112,10 +113,15 @@ export default function JaapScreen() {
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
       <BrandHeader title="मंत्र जप काउंटर" showMusicShortcut />
-      <ScrollView
-        contentContainerStyle={COMMON_STYLES.contentContainer}
-        keyboardShouldPersistTaps="handled"
+      <LockedFeatureWrapper
+        variant="screen"
+        titleHindi="मंत्र जप काउंटर अनलॉक करें"
+        descriptionHindi="11, 21, 51, 108 व कस्टम लक्ष्य, कंपन फीडबैक एवं क्लाउड इतिहास सहेजने के लिए 2-दिन ट्रायल शुरू करें।"
       >
+        <ScrollView
+          contentContainerStyle={COMMON_STYLES.contentContainer}
+          keyboardShouldPersistTaps="handled"
+        >
         <View style={styles.statusRow}>
           <View style={COMMON_STYLES.badge}>
             <Text style={COMMON_STYLES.badgeText}>
@@ -338,7 +344,8 @@ export default function JaapScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
+        </ScrollView>
+      </LockedFeatureWrapper>
     </SafeAreaView>
   );
 }

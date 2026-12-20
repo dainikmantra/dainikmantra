@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   getIstDateContext,
   getWeekdayInfo,
@@ -11,6 +11,7 @@ import {
 } from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
@@ -64,7 +65,12 @@ export default function PoojaScreen() {
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
       <BrandHeader title="दैनिक एवं वार पूजा" showMusicShortcut showDeitiesShortcut />
-      <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
+      <LockedFeatureWrapper
+        variant="screen"
+        titleHindi="संपूर्ण दैनिक व वार पूजा विधि अनलॉक करें"
+        descriptionHindi="सभी 7 वारों और 11 देवताओं की पूजा सामग्री, चरणबद्ध विधि और आरती निर्देश हेतु 2-दिन ट्रायल शुरू करें।"
+      >
+        <ScrollView contentContainerStyle={COMMON_STYLES.contentContainer}>
         {/* 7 Weekday Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
           {WEEKDAYS.map((day) => {
@@ -257,7 +263,8 @@ export default function PoojaScreen() {
             </View>
           </>
         )}
-      </ScrollView>
+        </ScrollView>
+      </LockedFeatureWrapper>
     </SafeAreaView>
   );
 }

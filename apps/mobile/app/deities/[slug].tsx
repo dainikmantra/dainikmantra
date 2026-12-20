@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { getFestivalsByDeityId, WEEKDAYS, type WeekdayInfo } from '@dainikmantra/shared';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
+import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
@@ -46,7 +47,12 @@ export default function DeityDetailsScreen() {
   const festivals = getFestivalsByDeityId(deity.id);
 
   return (
-    <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
+    <LockedFeatureWrapper
+      variant="screen"
+      titleHindi="देवता एवं पूजा विवरण अनलॉक करें"
+      descriptionHindi="देवता का विस्तृत परिचय, मंत्र और पूजा विधि अनलॉक करने के लिए 2-दिन का निःशुल्क ट्रायल शुरू करें।"
+    >
+      <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
       <View style={COMMON_STYLES.cardHighlight}>
         <View style={{ alignItems: 'center' }}>
           <DeityPortraitView
@@ -175,7 +181,8 @@ export default function DeityDetailsScreen() {
           </View>
         </View>
       )}
-    </ScrollView>
+      </ScrollView>
+    </LockedFeatureWrapper>
   );
 }
 

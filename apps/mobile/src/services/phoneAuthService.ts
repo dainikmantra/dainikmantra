@@ -1,0 +1,161 @@
+import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
+import { humanizeBackendError } from '../lib/errorMessages';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+
+export interface AuthResult<T = void> {
+  ok: boolean;
+  data?: T;
+  message: string;
+  smsProviderUnconfigured?: boolean;
+  cooldownSeconds?: number;
+}
+
+/**
+ * Strips whitespace/punctuation and normalizes `+91XXXXXXXXXX` or `0XXXXXXXXXX`
+ * inputs into a clean 10-digit string for Indian mobile numbers.
+ */
+export function sanitizeIndianPhoneDigits(input: string): string {
+  const digitsOnly = input.replace(/\D/g, '');
+  if (digitsOnly.length === 12 && digitsOnly.startsWith('91')) {
+    return digitsOnly.slice(2);
+  }
+  if (digitsOnly.length === 11 && digitsOnly.startsWith('0')) {
+    return digitsOnly.slice(1);
+  }
+  return digitsOnly.slice(0, 10);
+}
+
+export function isValidIndianMobile(digits: string): boolean {
+  return /^[6-9]\d{9}$/.test(digits);
+}
+
+export function formatIndianE164(digits: string): string {
+  return `+91${sanitizeIndianPhoneDigits(digits)}`;
+}
+
+export function maskIndianPhone(phoneOrDigits?: string | null): string {
+  if (!phoneOrDigits) return '';
+  const digits = sanitizeIndianPhoneDigits(phoneOrDigits);
+  if (digits.length !== 10) return phoneOrDigits;
+  return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+}
+
+function isSmsConfigError(rawMessage: string): boolean {
+  const lower = rawMessage.toLowerCase();
+  return (
+    lower.includes('sms') ||
+    lower.includes('phone provider') ||
+    lower.includes('unsupported phone provider') ||
+    lower.includes('twilio') ||
+    lower.includes('phone signups are disabled') ||
+    lower.includes('phone logins are disabled')
+  );
+}
+
+export async function sendPhoneOtp(rawDigits: string): Promise<AuthResult<{ e164: string }>> {
+  const digits = sanitizeIndianPhoneDigits(rawDigits);
+  if (!isValidIndianMobile(digits)) {
+    return {
+      ok: false,
+      message: 'कृपया 10 अंकों का मान्य भारतीय मोबाइल नंबर दर्ज करें (6-9 से शुरू)।',
+    };
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: 'बैकएंड प्रमाणीकरण कॉन्फ़िगर नहीं है।' };
+  }
+
+  const e164 = formatIndianE164(digits);
+  const { error } = await supabase.auth.signInWithOtp({
+    phone: e164,
+  });
+
+  if (error) {
+    const providerBlocked = isSmsConfigError(error.message);
+    return {
+      ok: false,
+      smsProviderUnconfigured: providerBlocked,
+      message: providerBlocked
+        ? 'लाइव SMS प्रदाता अभी कॉन्फ़िगर नहीं है। QA के लिए Supabase Dashboard में Test Phone Numbers सेट करें या डेवलपमेंट सिमुलेशन मोड का उपयोग करें।'
+        : humanizeBackendError(error.message, 'OTP भेजने में समस्या हुई। कृपया पुनः प्रयास करें।'),
+    };
+  }
+
+  return {
+    ok: true,
+    data: { e164 },
+    cooldownSeconds: 60,
+    message: `${maskIndianPhone(digits)} पर 6-अंकीय OTP भेजा गया है।`,
+  };
+}
+
+export async function verifyPhoneOtp(payload: {
+  digits: string;
+  token: string;
+  fullName?: string;
+}): Promise<AuthResult<{ user: User; session: Session }>> {
+  const digits = sanitizeIndianPhoneDigits(payload.digits);
+  const cleanOtp = payload.token.replace(/\D/g, '');
+
+  if (!isValidIndianMobile(digits)) {
+    return { ok: false, message: 'कृपया मान्य 10-अंकीय मोबाइल नंबर दर्ज करें।' };
+  }
+  if (cleanOtp.length !== 6) {
+    return { ok: false, message: 'कृपया 6 अंकों का पूरा OTP दर्ज करें।' };
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: 'बैकएंड प्रमाणीकरण कॉन्फ़िगर नहीं है।' };
+  }
+
+  const e164 = formatIndianE164(digits);
+  const { data, error } = await supabase.auth.verifyOtp({
+    phone: e164,
+    token: cleanOtp,
+    type: 'sms',
+  });
+
+  if (error || !data.user || !data.session) {
+    return {
+      ok: false,
+      message: error
+        ? humanizeBackendError(error.message, 'OTP सत्यापन पूरा नहीं हो सका। कृपया पुनः जांचें।')
+        : 'OTP सत्यापन पूरा नहीं हो सका।',
+    };
+  }
+
+  const trimmedName = payload.fullName?.trim();
+  if (trimmedName && trimmedName.length >= 2) {
+    await supabase.auth.updateUser({ data: { full_name: trimmedName } }).catch(() => {});
+  }
+
+  return {
+    ok: true,
+    data: { user: data.user, session: data.session },
+    message: 'मोबाइल सत्यापन सफल हुआ। नमस्ते!',
+  };
+}
+
+export async function logoutUser(): Promise<AuthResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true, message: 'स्थानीय सत्र समाप्त किया गया।' };
+  }
+  const { error } = await supabase.auth.signOut();
+  if (error) return { ok: false, message: humanizeBackendError(error.message) };
+  return { ok: true, message: 'आप सफलतापूर्वक लॉगआउट हो गए हैं।' };
+}
+
+export async function getCurrentSession(): Promise<Session | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session ?? null;
+}
+
+export function subscribeAuthStateChange(
+  callback: (event: AuthChangeEvent, session: Session | null) => void
+): () => void {
+  if (!isSupabaseConfigured || !supabase) return () => {};
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange(callback);
+  return () => subscription.unsubscribe();
+}
