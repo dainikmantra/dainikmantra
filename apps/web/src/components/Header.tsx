@@ -1,21 +1,24 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Menu, User, X } from 'lucide-react';
+import { Menu, Settings, User, X } from 'lucide-react';
+import type { TranslationKey } from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
+import { useTranslation } from '../i18n';
 
-const HEADER_LINKS = [
-  { to: '/', label: 'Home', end: true },
-  { to: '/pooja', label: 'Pooja' },
-  { to: '/deities', label: 'Deities' },
-  { to: '/mantras', label: 'Mantras' },
-  { to: '/jaap', label: 'Jaap' },
-  { to: '/rashifal', label: 'Rashifal' },
-  { to: '/music', label: 'Music' },
+const HEADER_LINKS: Array<{ to: string; key: TranslationKey; end?: boolean }> = [
+  { to: '/', key: 'navHome', end: true },
+  { to: '/pooja', key: 'navPooja' },
+  { to: '/deities', key: 'navDeities' },
+  { to: '/mantras', key: 'navMantras' },
+  { to: '/jaap', key: 'navJaap' },
+  { to: '/rashifal', key: 'navRashifal' },
+  { to: '/music', key: 'navMusic' },
 ];
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAppState();
+  const { language, t } = useTranslation();
 
   return (
     <header className="site-header">
@@ -23,7 +26,7 @@ export function Header() {
         <Link to="/" className="brand-link" onClick={() => setMenuOpen(false)}>
           <img
             src="/images/dainikmantra-logo.png"
-            alt="DainikMantra — हर दिन, हर मंत्र, हर आस्था।"
+            alt={`${t('brandName')} — ${language === 'en' ? t('brandTaglineEnglish') : t('brandTagline')}`}
             className="brand-logo-img"
           />
         </Link>
@@ -36,25 +39,37 @@ export function Header() {
               end={item.end}
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
-              {item.label}
+              {t(item.key)}
             </NavLink>
           ))}
         </nav>
 
         <div className="header-actions">
           <Link
+            to="/settings"
+            className="btn btn-soft btn-sm"
+            aria-label={t('navSettings')}
+            title={t('navSettings')}
+            onClick={() => setMenuOpen(false)}
+          >
+            <Settings size={17} />
+          </Link>
+
+          <Link
             to={user ? '/profile' : '/auth'}
             className="btn btn-outline btn-sm"
             onClick={() => setMenuOpen(false)}
           >
             <User size={18} />
-            <span className="desktop-auth-label">{user ? user.fullName : 'Login / Profile'}</span>
+            <span className="desktop-auth-label">
+              {user ? user.fullName : t('navLoginProfile')}
+            </span>
           </Link>
 
           <button
             type="button"
             className="mobile-menu-btn"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={menuOpen ? t('closeMenu') : t('openMenu')}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
           >
@@ -73,15 +88,22 @@ export function Header() {
               onClick={() => setMenuOpen(false)}
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
-              <span>{item.label}</span>
+              <span>{t(item.key)}</span>
             </NavLink>
           ))}
+          <NavLink
+            to="/settings"
+            onClick={() => setMenuOpen(false)}
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <span>{t('navSettings')} ({language === 'hi' ? t('hindiNativeName') : t('englishNativeName')})</span>
+          </NavLink>
           <NavLink
             to={user ? '/profile' : '/auth'}
             onClick={() => setMenuOpen(false)}
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
-            <span>{user ? `Profile (${user.fullName})` : 'Login / Register'}</span>
+            <span>{user ? `${t('navProfile')} (${user.fullName})` : t('navLoginRegister')}</span>
           </NavLink>
         </div>
       </div>

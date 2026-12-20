@@ -7,6 +7,7 @@ import {
   type DeityThemeKey,
 } from '@dainikmantra/shared';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 import { resolveMobileImageSource } from '../lib/mediaAssets';
 import { COLORS } from '../lib/theme';
 
@@ -29,6 +30,7 @@ export const DeityPortraitView = memo(function DeityPortraitView({
   aspectRatio = 3 / 4,
   showDisclosure = false,
 }: DeityPortraitViewProps) {
+  const { language } = useTranslation();
   const { darshanImages } = useDevotionalContent();
   const resolvedId = deityId ?? `deity-${theme}`;
   const darshan = selectDailyDeityImage(resolvedId, { collection: darshanImages });
@@ -64,7 +66,13 @@ export const DeityPortraitView = memo(function DeityPortraitView({
               {deityNameHindi}
             </Text>
             <Text style={styles.fallbackSub}>
-              {errored ? 'चित्र लोड नहीं हो सका' : 'भक्ति चित्र प्रतीक्षारत'}
+              {errored
+                ? language === 'en'
+                  ? 'Portrait could not load'
+                  : 'चित्र लोड नहीं हो सका'
+                : language === 'en'
+                  ? 'Devotional portrait pending'
+                  : 'भक्ति चित्र प्रतीक्षारत'}
             </Text>
           </View>
         )}
@@ -72,7 +80,9 @@ export const DeityPortraitView = memo(function DeityPortraitView({
 
       {showDisclosure && (
         <Text style={styles.disclosure}>
-          {darshan.image?.disclosureNoteHindi ?? meta.disclosureNoteHindi}
+          {language === 'en'
+            ? 'AI-generated devotional illustration'
+            : darshan.image?.disclosureNoteHindi ?? meta.disclosureNoteHindi}
         </Text>
       )}
     </View>

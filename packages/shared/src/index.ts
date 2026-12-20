@@ -13,4 +13,5 @@ export * from './data/festivals';
 export * from './data/rashifal';
 export * from './data/music';
 export * from './data/audioLibrary';
+export * from './i18n';
 export type * from './database.types';

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import {
   getIstDateContext,
   resolveMediaUrl,
+  type AppLanguage,
   type AudioItem,
   type DemoUser,
   type JaapSessionRecord,
@@ -40,6 +41,7 @@ interface AppStateContextValue {
   authLoading: boolean;
   syncNotice: string | null;
   pendingSyncCount: number;
+  language: AppLanguage;
   selectedRashi: RashiKey;
   favoriteSlugs: string[];
   favoriteAudioIds: string[];
@@ -65,7 +67,8 @@ interface AppStateContextValue {
   dailyDarshanCache: DailyDarshanCache | null;
   logoutSession: () => Promise<void>;
   syncPendingNow: () => Promise<void>;
-  updatePreferences: (prefs: { fullName?: string; preferredLanguage?: 'hi' | 'en'; selectedRashi?: RashiKey }) => void;
+  updatePreferences: (prefs: { fullName?: string; preferredLanguage?: AppLanguage; selectedRashi?: RashiKey }) => void;
+  setLanguage: (language: AppLanguage) => void;
   setSelectedRashi: (rashi: RashiKey) => void;
   toggleFavorite: (slug: string) => void;
   isFavorite: (slug: string) => boolean;
@@ -152,6 +155,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
         return {
           ...prev,
+          preferredLanguage: cloudData.profile.preferredLanguage,
           user: cloudData.profile,
           selectedRashi: cloudData.profile.selectedRashi,
           favoriteSlugs: cloudData.favoriteSlugs,
@@ -171,7 +175,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           id: userId,
           fullName: fullName || 'साधक',
           email,
-          preferredLanguage: prev.user?.preferredLanguage ?? 'hi',
+          preferredLanguage: prev.preferredLanguage ?? prev.user?.preferredLanguage ?? 'hi',
           selectedRashi: prev.selectedRashi,
         },
       }));
@@ -604,14 +608,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setSyncNotice(null);
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = state.preferredLanguage;
+  }, [state.preferredLanguage]);
+
   const updatePreferences = useCallback(
     (prefs: {
       fullName?: string;
-      preferredLanguage?: 'hi' | 'en';
+      preferredLanguage?: AppLanguage;
       selectedRashi?: RashiKey;
     }) => {
       setState((prev) => ({
         ...prev,
+        preferredLanguage: prefs.preferredLanguage ?? prev.preferredLanguage,
         selectedRashi: prefs.selectedRashi ?? prev.selectedRashi,
         user: prev.user
           ? {
@@ -630,6 +639,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [state.user]
+  );
+
+  const setLanguage = useCallback(
+    (language: AppLanguage) => {
+      updatePreferences({ preferredLanguage: language });
+    },
+    [updatePreferences]
   );
 
   const setSelectedRashi = useCallback(
@@ -943,6 +959,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         authLoading,
         syncNotice,
         pendingSyncCount,
+        language: state.preferredLanguage,
         selectedRashi: state.selectedRashi,
         favoriteSlugs: state.favoriteSlugs,
         favoriteAudioIds: state.favoriteAudioIds,
@@ -969,6 +986,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         logoutSession,
         syncPendingNow,
         updatePreferences,
+        setLanguage,
         setSelectedRashi,
         toggleFavorite,
         isFavorite,

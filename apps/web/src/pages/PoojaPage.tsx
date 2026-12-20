@@ -10,18 +10,40 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
+  getDeityName,
   getIstDateContext,
+  getMantraMeaning,
+  getMantraTitle,
+  getPoojaAartiInfo,
+  getPoojaConcluding,
+  getPoojaImportantNotes,
+  getPoojaIntroduction,
+  getPoojaPreparation,
+  getPoojaSamagriName,
+  getPoojaSamagriSubstitution,
+  getPoojaSignificance,
+  getPoojaSourceReference,
+  getPoojaStepInstruction,
+  getPoojaStepTitle,
+  getPoojaTitle,
+  getRelationContext,
+  getRelationTraditionLabel,
+  getSamagriCategoryLabel,
   getWeekdayInfo,
+  getWeekdayName,
+  getWeekdaySummary,
   POOJA_TRADITION_DISCLAIMER_HINDI,
   WEEKDAYS,
   type WeekdayKey,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 
 const VALID_DAYS = new Set<WeekdayKey>(WEEKDAYS.map((w) => w.key));
 
 export function PoojaPage() {
+  const { language, t } = useTranslation();
   const {
     getDeitiesForWeekday,
     getDeityBySlug,
@@ -60,6 +82,7 @@ export function PoojaPage() {
   const activeDeity =
     getDeityBySlug(selectedDeitySlug) ?? deityOptions[0]?.deity;
   const activeGuide = activeDeity ? getPoojaGuideByDeityId(activeDeity.id) : undefined;
+  const aartiInfo = activeGuide ? getPoojaAartiInfo(activeGuide, language) : undefined;
   const relevantMantras = (activeGuide?.relevantMantraSlugs ?? [])
     .map((slug) => getMantraBySlug(slug))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -83,16 +106,18 @@ export function PoojaPage() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="badge">वार एवं इष्टदेव आधारित पूजा पुस्तकालय</span>
+            <span className="badge">{t('poojaHeaderTitle')}</span>
             <h1 className="section-title" style={{ marginTop: 10 }}>
-              वार के अनुसार पूजा एवं देव चयन
+              {t('poojaHeaderTitle')}
             </h1>
             <p className="section-subtitle">
-              पहले वार चुनें (आज: {ist.weekdayHindi}, IST) — फिर उस दिन से जुड़े किसी भी देव का चयन करें
+              {t('homeTodayWorshipSubtitle', {
+                weekday: language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi,
+              })}
             </p>
           </div>
           <Link to="/deities" className="btn btn-outline btn-sm">
-            सभी 11 देवी-देवता देखें
+            {t('allDeities')}
           </Link>
         </div>
 
@@ -123,11 +148,18 @@ export function PoojaPage() {
                 }}
               >
                 <span className={`badge ${isToday ? '' : 'badge-soft'}`} style={{ fontSize: '0.75rem' }}>
-                  {day.weekdayHindi} {isToday ? '• आज' : ''}
+                  {getWeekdayName(day, language)} {isToday ? t('poojaTodaySuffix') : ''}
                 </span>
-                {lead && <DeityPortrait deityId={lead.id} theme={lead.theme} deityNameHindi={lead.nameHindi} variant="thumb" />}
+                {lead && (
+                  <DeityPortrait
+                    deityId={lead.id}
+                    theme={lead.theme}
+                    deityNameHindi={getDeityName(lead, language)}
+                    variant="thumb"
+                  />
+                )}
                 <span style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--color-secondary)' }}>
-                  {options.length} देव विकल्प
+                  {options.length} {language === 'en' ? 'options' : 'देव विकल्प'}
                 </span>
               </button>
             );
@@ -135,16 +167,18 @@ export function PoojaPage() {
         </div>
 
         <div className="notice-box font-hindi" style={{ marginBottom: 24 }}>
-          {POOJA_TRADITION_DISCLAIMER_HINDI}
+          {language === 'en'
+            ? 'Customs and fasting practices vary by region, family, and sampradaya. These weekday associations reflect common devotional traditions rather than strict mandates.'
+            : POOJA_TRADITION_DISCLAIMER_HINDI}
         </div>
 
         {/* Step 2: Selectable Deity Cards for the Selected Weekday */}
         <div style={{ marginBottom: 28 }}>
           <h2 className="section-title" style={{ fontSize: '1.45rem', marginBottom: 6 }}>
-            {weekdayInfo.weekdayHindi} ({weekdayInfo.weekdayEnglish}) — आराध्य देव चुनें
+            {t('poojaDeitySelectionTitle', { weekday: getWeekdayName(weekdayInfo, language) })}
           </h2>
           <p className="font-hindi" style={{ margin: '0 0 18px', color: 'var(--color-text-muted)' }}>
-            {weekdayInfo.traditionalSummaryHindi}
+            {getWeekdaySummary(weekdayInfo, language)}
           </p>
 
           <div className="grid-3">
@@ -164,22 +198,27 @@ export function PoojaPage() {
                   }}
                 >
                   <div style={{ maxWidth: 185, width: '100%', marginInline: 'auto' }}>
-                    <DeityPortrait deityId={deity.id} theme={deity.theme} deityNameHindi={deity.nameHindi} variant="card" />
+                    <DeityPortrait
+                      deityId={deity.id}
+                      theme={deity.theme}
+                      deityNameHindi={getDeityName(deity, language)}
+                      variant="card"
+                    />
                   </div>
                   <div>
                     <span className="badge badge-soft" style={{ fontSize: '0.73rem', marginBottom: 4 }}>
-                      {weekdayInfo.weekdayHindi} • {relation.associationLabelHindi}
+                      {getWeekdayName(weekdayInfo, language)} • {getRelationTraditionLabel(relation, language)}
                     </span>
                     <h3 style={{ margin: 0, fontSize: '1.16rem', color: 'var(--color-secondary)' }}>
-                      {deity.nameHindi}
+                      {getDeityName(deity, language)}
                     </h3>
                     <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                      {deity.nameEnglish}
+                      {language === 'en' ? deity.nameHindi : deity.nameEnglish}
                     </div>
                   </div>
 
                   <p className="font-hindi" style={{ margin: 0, fontSize: '0.92rem' }}>
-                    {relation.shortContextHindi}
+                    {getRelationContext(relation, language)}
                   </p>
 
                   <div style={{ marginTop: 'auto', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -189,10 +228,10 @@ export function PoojaPage() {
                       className={`btn btn-sm ${isSelected ? 'btn-secondary' : 'btn-primary'}`}
                     >
                       <Flame size={15} />
-                      {isSelected ? 'चयनित पूजा (नीचे देखें)' : 'View Pooja'}
+                      {isSelected ? t('poojaSelectGuideTitle') : t('homeViewPoojaBtn')}
                     </button>
                     <Link to={`/mantras?deity=${deity.id}`} className="btn btn-outline btn-sm">
-                      <BookOpen size={15} /> View Mantras
+                      <BookOpen size={15} /> {t('homeViewMantrasBtn')}
                     </Link>
                   </div>
                 </article>
@@ -209,34 +248,34 @@ export function PoojaPage() {
                 <DeityPortrait
                   deityId={activeDeity.id}
                   theme={activeDeity.theme}
-                  deityNameHindi={activeDeity.nameHindi}
+                  deityNameHindi={getDeityName(activeDeity, language)}
                   variant="feature"
                   showDisclosure
                 />
                 <div style={{ flex: '1 1 280px' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
-                    <span className="badge">{weekdayInfo.weekdayHindi} चयन</span>
+                    <span className="badge">{getWeekdayName(weekdayInfo, language)}</span>
                     {activeGuide.verificationStatus === 'VERIFIED' ? (
                       <span className="badge badge-verified">
-                        <CheckCircle size={13} /> VERIFIED
+                        <CheckCircle size={13} /> {t('verifiedBadge')}
                       </span>
                     ) : (
                       <span className="badge badge-soft">
-                        <AlertCircle size={13} /> NEEDS_REVIEW
+                        <AlertCircle size={13} /> {t('needsReviewBadge')}
                       </span>
                     )}
                   </div>
                   <h2 className="section-title" style={{ margin: 0 }}>
-                    {activeGuide.titleHindi}
+                    {getPoojaTitle(activeGuide, language)}
                   </h2>
                   <div style={{ fontSize: '0.94rem', color: 'var(--color-text-muted)', marginTop: 4 }}>
-                    आराध्य देव: {activeGuide.deityNameHindi}
+                    {t('poojaGuideDeityPrefix')} {getDeityName(activeDeity, language)}
                   </div>
                 </div>
               </div>
 
               <Link to={`/deities/${activeDeity.slug}?day=${selectedDay}`} className="btn btn-outline btn-sm">
-                देवता का संपूर्ण पृष्ठ खोलें
+                {t('poojaCompleteIntroLink')}
               </Link>
             </div>
 
@@ -244,17 +283,21 @@ export function PoojaPage() {
             <div className="grid-2" style={{ marginBottom: 20 }}>
               <div style={{ padding: 16, borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
                 <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', color: 'var(--color-secondary)' }}>
-                  धार्मिक महत्व (Significance)
+                  {t('poojaSignificanceTitle')}
                 </h3>
-                <p className="font-hindi" style={{ margin: 0 }}>{activeGuide.significanceHindi}</p>
+                <p className="font-hindi" style={{ margin: 0 }}>
+                  {getPoojaSignificance(activeGuide, language)}
+                </p>
               </div>
               <div style={{ padding: 16, borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
                 <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', color: 'var(--color-secondary)' }}>
-                  परिचय एवं पूर्व तैयारी (Introduction &amp; Preparation)
+                  {t('poojaPreparationTitle')}
                 </h3>
-                <p className="font-hindi" style={{ margin: '0 0 8px' }}>{activeGuide.introductionHindi}</p>
+                <p className="font-hindi" style={{ margin: '0 0 8px' }}>
+                  {getPoojaIntroduction(activeGuide, language)}
+                </p>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
-                  {activeGuide.preparationHindi.map((item) => (
+                  {getPoojaPreparation(activeGuide, language).map((item) => (
                     <li key={item} className="font-hindi" style={{ fontSize: '0.93rem' }}>{item}</li>
                   ))}
                 </ul>
@@ -264,28 +307,34 @@ export function PoojaPage() {
             {/* Pooja Samagri */}
             <div style={{ marginBottom: 24 }}>
               <h3 style={{ margin: '0 0 12px', color: 'var(--color-secondary)', fontSize: '1.15rem' }}>
-                आवश्यक एवं वैकल्पिक पूजा सामग्री (Pooja Samagri)
+                {t('poojaSamagriTitle')}
               </h3>
               <div className="samagri-grid">
-                {activeGuide.samagriItems.map((item) => (
-                  <div key={item.id} className="samagri-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <CheckCircle2 size={17} color={item.isEssential ? '#2E7D32' : '#E58A24'} style={{ flexShrink: 0 }} />
-                      <span className="font-hindi" style={{ fontWeight: 600 }}>{item.nameHindi}</span>
+                {activeGuide.samagriItems.map((item) => {
+                  const sub = getPoojaSamagriSubstitution(activeGuide.id, item, language);
+                  return (
+                    <div key={item.id} className="samagri-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <CheckCircle2 size={17} color={item.isEssential ? '#2E7D32' : '#E58A24'} style={{ flexShrink: 0 }} />
+                        <span className="font-hindi" style={{ fontWeight: 600 }}>
+                          {getPoojaSamagriName(activeGuide.id, item, language)}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
+                        {getSamagriCategoryLabel(item.category, language)} •{' '}
+                        {item.isEssential ? t('essentialBadge') : t('poojaOptionalLabel')}
+                        {sub ? ` — ${t('poojaSubstitutionPrefix')} ${sub}` : ''}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                      श्रेणी: {item.category} • {item.isEssential ? 'आवश्यक' : 'वैकल्पिक'}
-                      {item.substitutionHindi ? ` — विकल्प: ${item.substitutionHindi}` : ''}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
             {/* Step-by-step Vidhi */}
             <div style={{ marginBottom: 24 }}>
               <h3 style={{ margin: '0 0 12px', color: 'var(--color-secondary)', fontSize: '1.15rem' }}>
-                चरणबद्ध पूजा विधि (Step-by-Step Vidhi)
+                {t('poojaStepsTitle')}
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {activeGuide.stepsHindi.map((step) => (
@@ -319,9 +368,11 @@ export function PoojaPage() {
                     </div>
                     <div>
                       <div style={{ fontWeight: 700, color: 'var(--color-secondary)', marginBottom: 4 }}>
-                        {step.titleHindi}
+                        {getPoojaStepTitle(activeGuide.id, step, language)}
                       </div>
-                      <div className="font-hindi">{step.instructionHindi}</div>
+                      <div className="font-hindi">
+                        {getPoojaStepInstruction(activeGuide.id, step, language)}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -331,7 +382,7 @@ export function PoojaPage() {
             {/* Relevant Sanskrit Mantras */}
             <div style={{ marginBottom: 24 }}>
               <h3 style={{ margin: '0 0 12px', color: 'var(--color-secondary)', fontSize: '1.15rem' }}>
-                पूजा से संबंधित संस्कृत मंत्र (Relevant Mantras)
+                {t('poojaRelevantMantrasTitle')}
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 {relevantMantras.map((mantra) => (
@@ -345,26 +396,28 @@ export function PoojaPage() {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                      <strong style={{ color: 'var(--color-secondary)', fontSize: '1.08rem' }}>{mantra.titleHindi}</strong>
+                      <strong style={{ color: 'var(--color-secondary)', fontSize: '1.08rem' }}>
+                        {getMantraTitle(mantra, language)}
+                      </strong>
                       <span className={`badge ${mantra.verificationStatus === 'VERIFIED' ? 'badge-verified' : 'badge-soft'}`} style={{ fontSize: '0.73rem' }}>
-                        {mantra.verificationStatus}
+                        {mantra.verificationStatus === 'VERIFIED' ? t('verifiedBadge') : t('needsReviewBadge')}
                       </span>
                     </div>
                     <p className="font-sanskrit" style={{ margin: '0 0 10px', fontSize: '1.25rem', color: 'var(--color-secondary)', whiteSpace: 'pre-line' }}>
                       {mantra.sanskritDevanagari}
                     </p>
                     <p className="font-hindi" style={{ margin: '0 0 6px', fontSize: '0.94rem' }}>
-                      <strong>उच्चारण:</strong> {mantra.hindiPronunciation}
+                      <strong>{t('homePronunciationLabel')}:</strong> {mantra.hindiPronunciation}
                     </p>
                     <p className="font-hindi" style={{ margin: '0 0 12px', fontSize: '0.94rem', color: 'var(--color-text-muted)' }}>
-                      <strong>अर्थ:</strong> {mantra.hindiMeaning}
+                      <strong>{t('homeMeaningLabel')}:</strong> {getMantraMeaning(mantra, language)}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       <Link to={`/jaap/${mantra.slug}`} className="btn btn-primary btn-sm">
-                        <Sparkles size={16} /> Start Jaap
+                        <Sparkles size={16} /> {t('homeStartJaapBtn')}
                       </Link>
                       <Link to={`/mantras/${mantra.slug}`} className="btn btn-outline btn-sm">
-                        मंत्र विवरण व स्रोत
+                        {t('mantraFullDetailsBtn')}
                       </Link>
                     </div>
                   </div>
@@ -376,35 +429,35 @@ export function PoojaPage() {
             <div className="grid-2">
               <div style={{ padding: 16, borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <strong style={{ color: 'var(--color-secondary)' }}>आरती एवं समापन (Aarti &amp; Concluding)</strong>
-                  <span className={`badge ${activeGuide.aartiInfo.verificationStatus === 'VERIFIED' ? 'badge-verified' : 'badge-soft'}`} style={{ fontSize: '0.72rem' }}>
-                    {activeGuide.aartiInfo.verificationStatus}
+                  <strong style={{ color: 'var(--color-secondary)' }}>{t('poojaConcludingTitle')}</strong>
+                  <span className={`badge ${aartiInfo?.verificationStatus === 'VERIFIED' ? 'badge-verified' : 'badge-soft'}`} style={{ fontSize: '0.72rem' }}>
+                    {aartiInfo?.verificationStatus === 'VERIFIED' ? t('verifiedBadge') : t('needsReviewBadge')}
                   </span>
                 </div>
-                <div className="font-hindi" style={{ fontWeight: 600, marginBottom: 4 }}>{activeGuide.aartiInfo.titleHindi}</div>
+                <div className="font-hindi" style={{ fontWeight: 600, marginBottom: 4 }}>{aartiInfo?.titleHindi}</div>
                 <p className="font-hindi" style={{ margin: '0 0 8px', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-                  {activeGuide.aartiInfo.guidanceHindi}
+                  {aartiInfo?.guidanceHindi}
                 </p>
                 <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
-                  {activeGuide.concludingPracticesHindi.map((p) => (
+                  {getPoojaConcluding(activeGuide, language).map((p) => (
                     <li key={p} className="font-hindi" style={{ fontSize: '0.9rem' }}>{p}</li>
                   ))}
                 </ul>
                 <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                  आरती स्रोत: {activeGuide.aartiInfo.sourceReference}
+                  {t('sourceLabel')}: {aartiInfo?.sourceReference}
                 </div>
               </div>
 
               <div style={{ padding: 16, borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
                 <strong style={{ color: 'var(--color-secondary)', display: 'block', marginBottom: 6 }}>
-                  महत्वपूर्ण टिप्पणियाँ एवं संदर्भ (Notes &amp; References)
+                  {t('poojaAartiNotesTitle')}
                 </strong>
                 <p className="font-hindi" style={{ margin: '0 0 10px', fontSize: '0.92rem' }}>
-                  {activeGuide.importantNotesHindi}
+                  {getPoojaImportantNotes(activeGuide, language)}
                 </p>
                 <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <BookMarked size={15} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span><strong>पूजा संदर्भ:</strong> {activeGuide.sourceReference}</span>
+                  <span><strong>{t('sourceLabel')}:</strong> {getPoojaSourceReference(activeGuide, language)}</span>
                 </div>
               </div>
             </div>

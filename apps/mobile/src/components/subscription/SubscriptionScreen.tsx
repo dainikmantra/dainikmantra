@@ -4,10 +4,12 @@ import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   BRAND,
-  formatSubscriptionStatusHindi,
+  formatSubscriptionStatus,
   getIstDateContext,
+  type AppLanguage,
 } from '@dainikmantra/shared';
 import { useMobileState } from '../../context/MobileStateContext';
+import { useTranslation } from '../../i18n';
 import { BRAND_LOGO_ASSET } from '../../lib/mediaAssets';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../lib/theme';
 import {
@@ -16,30 +18,17 @@ import {
 } from '../../services/paymentService';
 import { StateNotice } from '../StateNotice';
 
-function formatIstDateTime(iso?: string | null): string {
+function formatIstDateTime(iso: string | null | undefined, language: AppLanguage): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return getIstDateContext(d).formattedDateHindi;
-}
-
-function formatRefundStatusHindi(status?: string): string {
-  switch (status) {
-    case 'processed':
-      return 'पूर्ण ₹1 रिफ़ंड सफल (Razorpay द्वारा पुष्ट)';
-    case 'initiated':
-      return '₹1 रिफ़ंड आरंभ — बैंक प्रोसेसिंग प्रतीक्षारत';
-    case 'pending':
-      return 'सत्यापन के बाद ₹1 रिफ़ंड प्रारंभ होगा';
-    case 'failed':
-      return '₹1 रिफ़ंड असफल (सपोर्ट / पुनः प्रयास आवश्यक)';
-    default:
-      return 'लागू नहीं';
-  }
+  const ctx = getIstDateContext(d);
+  return language === 'en' ? ctx.formattedDateEnglish : ctx.formattedDateHindi;
 }
 
 export function SubscriptionScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const {
     user,
     subscription,
@@ -50,19 +39,35 @@ export function SubscriptionScreen() {
     refreshSubscription,
   } = useMobileState();
 
+  const formatRefundStatus = (status?: string): string => {
+    switch (status) {
+      case 'processed':
+        return t('subRefundProcessed');
+      case 'initiated':
+        return t('subRefundInitiated');
+      case 'pending':
+        return t('subRefundPending');
+      case 'failed':
+        return t('subRefundFailed');
+      default:
+        return t('subRefundNotApplicable');
+    }
+  };
+
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     variant: 'info' | 'warning' | 'success' | 'error';
     message: string;
   } | null>(null);
 
-  const firstDebitDateHindi = useMemo(() => {
+  const firstDebitDateFormatted = useMemo(() => {
     if (subscription?.nextBillingDate) {
-      return formatIstDateTime(subscription.nextBillingDate);
+      return formatIstDateTime(subscription.nextBillingDate, language);
     }
     const twoDaysOut = new Date(Date.now() + 48 * 60 * 60 * 1000);
-    return getIstDateContext(twoDaysOut).formattedDateHindi;
-  }, [subscription?.nextBillingDate]);
+    const ctx = getIstDateContext(twoDaysOut);
+    return language === 'en' ? ctx.formattedDateEnglish : ctx.formattedDateHindi;
+  }, [language, subscription?.nextBillingDate]);
 
   const handlePayOneRupee = async () => {
     setFeedback(null);
@@ -110,65 +115,48 @@ export function SubscriptionScreen() {
           <View style={[COMMON_STYLES.badge, { marginTop: 6 }]}>
             <Text style={COMMON_STYLES.badgeText}>
               {subscription?.isSimulated ? 'DEV SIMULATION • ' : ''}
-              {formatSubscriptionStatusHindi(status)}
+              {formatSubscriptionStatus(status, language)}
             </Text>
           </View>
           <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 10, textAlign: 'center', fontSize: 21 }]}>
-            ₹1 — UPI AutoPay मैंडेट सत्यापन
+            {t('subHeadline')}
           </Text>
           <Text style={styles.trialHeadline}>
-            2-दिन का निःशुल्क ट्रायल • उसके बाद ₹999/महीना
+            {t('subTrialLine')}
           </Text>
           <Text style={[COMMON_STYLES.mutedText, { textAlign: 'center', marginTop: 4 }]}>
-            ट्रायल समाप्त होने से पहले किसी भी समय रद्द करें।
+            {t('subCancelAnytime')}
           </Text>
         </View>
 
         {subscription?.isSimulated && (
           <View style={{ marginBottom: 12 }}>
-            <StateNotice
-              variant="info"
-              message="यह डेवलपमेंट सिमुलेशन स्थिति है — वास्तविक भुगतान या बैकएंड सदस्यता परिवर्तित नहीं हुई है।"
-            />
+            <StateNotice variant="info" message={t('subDevNotice')} />
           </View>
         )}
 
         {status === 'pending' && (
           <View style={{ marginBottom: 12 }}>
-            <StateNotice
-              variant="warning"
-              message="आपका UPI AutoPay मैंडेट सत्यापन अभी प्रतीक्षारत (Pending) है। सत्यापन पूर्ण होने तक प्रीमियम एक्सेस सक्रिय नहीं होगा।"
-            />
+            <StateNotice variant="warning" message={t('subPendingNotice')} />
           </View>
         )}
 
         {status === 'halted' && (
           <View style={{ marginBottom: 12 }}>
-            <StateNotice
-              variant="error"
-              message="आवर्ती ₹999 भुगतान अवरुद्ध (Halted) है। कृपया UPI AutoPay मैंडेट पुनः अधिकृत करें या सहायता लें।"
-            />
+            <StateNotice variant="error" message={t('subHaltedNotice')} />
           </View>
         )}
 
         {/* Transparent Disclosures */}
         <View style={styles.disclosureBox}>
-          <Text style={styles.disclosureTitle}>स्पष्ट भुगतान एवं ट्रायल नियम</Text>
+          <Text style={styles.disclosureTitle}>{t('subTermsTitle')}</Text>
+          <Text style={styles.disclosureItem}>• {t('subTermPurpose')}</Text>
+          <Text style={styles.disclosureItem}>• {t('subTermRefund')}</Text>
+          <Text style={styles.disclosureItem}>• {t('subTermTrial')}</Text>
           <Text style={styles.disclosureItem}>
-            • <Text style={{ fontWeight: '700' }}>₹1 का उद्देश्य:</Text> यह ₹1 केवल आपके UPI AutoPay मैंडेट की पुष्टि के लिए लिया जाता है, यह मासिक सदस्यता शुल्क नहीं है।
+            • {t('subTermFirstBilling', { date: firstDebitDateFormatted })}
           </Text>
-          <Text style={styles.disclosureItem}>
-            • <Text style={{ fontWeight: '700' }}>₹1 कटौती व रिफ़ंड:</Text> ₹1 UPI के माध्यम से कटने और मैंडेट सत्यापित होने पर सिस्टम द्वारा पूर्ण ₹1 रिफ़ंड तुरंत आरंभ किया जाता है। रिफ़ंड पुष्टि होने पर स्थिति अपडेट की जाती है।
-          </Text>
-          <Text style={styles.disclosureItem}>
-            • <Text style={{ fontWeight: '700' }}>2-दिन ट्रायल अवधि:</Text> सत्यापन के समय से पूरे 48 घंटे (2 दिन) तक सभी मंत्र, पूजा, जप, भक्ति संगीत व राशिफल पूर्णतः निःशुल्क रहेंगे।
-          </Text>
-          <Text style={styles.disclosureItem}>
-            • <Text style={{ fontWeight: '700' }}>प्रथम आवर्ती कटौती:</Text> यदि आप रद्द नहीं करते हैं, तो ₹999/महीना का पहला शुल्क <Text style={{ fontWeight: '700' }}>{firstDebitDateHindi}</Text> को देय होगा।
-          </Text>
-          <Text style={styles.disclosureItem}>
-            • <Text style={{ fontWeight: '700' }}>रद्दीकरण नीति:</Text> ट्रायल अवधि के दौरान रद्द करने पर तत्काल रद्दीकरण होता है और ₹999 कटौती नहीं होती। सक्रिय मासिक अवधि में रद्द करने पर वर्तमान बिलिंग चक्र समाप्त होने के बाद नवीनीकरण रुक जाता है।
-          </Text>
+          <Text style={styles.disclosureItem}>• {t('subTermCancellation')}</Text>
         </View>
 
         {feedback && (
@@ -190,26 +178,26 @@ export function SubscriptionScreen() {
                 <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
               )}
               <Text style={COMMON_STYLES.primaryBtnText}>
-                Pay ₹1 & Start 2-Day Trial
+                {t('subPayTrialBtn')}
               </Text>
             </Pressable>
 
             <Pressable onPress={handleSkip} style={COMMON_STYLES.outlineBtn}>
-              <Text style={COMMON_STYLES.outlineBtnText}>Skip for now (अभी स्किप करें)</Text>
+              <Text style={COMMON_STYLES.outlineBtnText}>{t('subSkipForNowBtn')}</Text>
             </Pressable>
           </View>
         ) : (
           <View style={{ gap: 10, marginTop: 14 }}>
             <StateNotice
               variant="success"
-              message={`आपकी DainikMantra सदस्यता सक्रिय है (${formatSubscriptionStatusHindi(status)})।`}
+              message={t('subActiveNotice', { status: formatSubscriptionStatus(status, language) })}
             />
             <Pressable onPress={() => router.replace('/(tabs)')} style={COMMON_STYLES.primaryBtn}>
               <Ionicons name="home" size={18} color="#FFFFFF" />
-              <Text style={COMMON_STYLES.primaryBtnText}>होम स्क्रीन पर जाएँ</Text>
+              <Text style={COMMON_STYLES.primaryBtnText}>{t('paywallBackHome')}</Text>
             </Pressable>
             <Pressable onPress={() => void handleCancel()} style={COMMON_STYLES.outlineBtn}>
-              <Text style={COMMON_STYLES.outlineBtnText}>सदस्यता रद्द करें (Cancel)</Text>
+              <Text style={COMMON_STYLES.outlineBtnText}>{t('subCancelBtn')}</Text>
             </Pressable>
           </View>
         )}
@@ -219,27 +207,27 @@ export function SubscriptionScreen() {
       {user && subscription && (
         <View style={COMMON_STYLES.card}>
           <View style={styles.rowBetween}>
-            <Text style={COMMON_STYLES.sectionTitle}>वर्तमान सदस्यता विवरण</Text>
+            <Text style={COMMON_STYLES.sectionTitle}>{t('subDetailsTitle')}</Text>
             <Pressable onPress={() => void refreshSubscription()} style={COMMON_STYLES.softBtn}>
               <Ionicons name="refresh-outline" size={15} color={COLORS.secondary} />
-              <Text style={styles.refreshText}>ताज़ा करें</Text>
+              <Text style={styles.refreshText}>{t('subRefreshBtn')}</Text>
             </Pressable>
           </View>
           <View style={{ marginTop: 10, gap: 6 }}>
             <Text style={COMMON_STYLES.bodyText}>
-              <Text style={{ fontWeight: '700' }}>प्लान:</Text> DainikMantra मासिक (₹999/महीना)
+              <Text style={{ fontWeight: '700' }}>{t('subPlanLabel')}</Text> {t('subPlanName')}
             </Text>
             <Text style={COMMON_STYLES.bodyText}>
-              <Text style={{ fontWeight: '700' }}>स्थिति:</Text> {formatSubscriptionStatusHindi(status)}
+              <Text style={{ fontWeight: '700' }}>{t('subStatusLabel')}</Text> {formatSubscriptionStatus(status, language)}
             </Text>
             <Text style={COMMON_STYLES.bodyText}>
-              <Text style={{ fontWeight: '700' }}>ट्रायल समाप्ति:</Text> {formatIstDateTime(subscription.trialEndDate)}
+              <Text style={{ fontWeight: '700' }}>{t('subTrialEndLabel')}</Text> {formatIstDateTime(subscription.trialEndDate, language)}
             </Text>
             <Text style={COMMON_STYLES.bodyText}>
-              <Text style={{ fontWeight: '700' }}>अगली बिलिंग तिथि:</Text> {formatIstDateTime(subscription.nextBillingDate)}
+              <Text style={{ fontWeight: '700' }}>{t('subNextBillingLabel')}</Text> {formatIstDateTime(subscription.nextBillingDate, language)}
             </Text>
             <Text style={COMMON_STYLES.bodyText}>
-              <Text style={{ fontWeight: '700' }}>₹1 रिफ़ंड स्थिति:</Text> {formatRefundStatusHindi(subscription.authRefundStatus)}
+              <Text style={{ fontWeight: '700' }}>{t('subRefundLabel')}</Text> {formatRefundStatus(subscription.authRefundStatus)}
             </Text>
             {subscription.authRefundError && (
               <Text style={{ fontSize: 12.5, color: COLORS.error }}>{subscription.authRefundError}</Text>

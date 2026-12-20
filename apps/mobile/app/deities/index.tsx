@@ -1,25 +1,37 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { FESTIVAL_GUIDES, WEEKDAYS, type WeekdayInfo } from '@dainikmantra/shared';
+import {
+  FESTIVAL_GUIDES,
+  getDeityName,
+  getDeityShortDescription,
+  getFestivalDescription,
+  getFestivalName,
+  getFestivalTiming,
+  getWeekdayName,
+  WEEKDAYS,
+  type WeekdayInfo,
+} from '@dainikmantra/shared';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
 export default function DeitiesDirectoryScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const { deities, weekdayRelations } = useDevotionalContent();
 
   return (
     <LockedFeatureWrapper
       variant="screen"
-      titleHindi="प्रमुख देवी-देवता परिचय अनलॉक करें"
-      descriptionHindi="सभी देवताओं का पौराणिक महत्व, व्रत व पूजा निर्देश देखने के लिए 2-दिन ट्रायल शुरू करें।"
+      titleHindi={t('lockDeitiesTitle')}
+      descriptionHindi={t('lockDeitiesDesc')}
     >
       <ScrollView style={COMMON_STYLES.screen} contentContainerStyle={COMMON_STYLES.contentContainer}>
       <Text style={COMMON_STYLES.sectionSubtitle}>
-        अपनी श्रद्धा के अनुसार किसी भी देवता का संपूर्ण विवरण, पूजा विधि और मंत्र देखें
+        {t('deitiesSubtitle')}
       </Text>
 
       <View style={{ gap: 14 }}>
@@ -39,19 +51,21 @@ export default function DeitiesDirectoryScreen() {
                 <DeityPortraitView
                   deityId={deity.id}
                   theme={deity.theme}
-                  deityNameHindi={deity.nameHindi}
+                  deityNameHindi={getDeityName(deity, language)}
                 />
               </View>
               <View style={{ flex: 1, gap: 6 }}>
-                <Text style={styles.title}>{deity.nameHindi}</Text>
-                <Text style={COMMON_STYLES.mutedText}>{deity.nameEnglish}</Text>
+                <Text style={styles.title}>{getDeityName(deity, language)}</Text>
+                <Text style={COMMON_STYLES.mutedText}>
+                  {language === 'en' ? deity.nameHindi : deity.nameEnglish}
+                </Text>
                 <Text style={COMMON_STYLES.bodyText} numberOfLines={3}>
-                  {deity.shortDescriptionHindi}
+                  {getDeityShortDescription(deity, language)}
                 </Text>
                 <View style={styles.badges}>
                   {days.map((w) => (
                     <View key={w.id} style={styles.dayTag}>
-                      <Text style={styles.dayTagText}>{w.weekdayHindi}</Text>
+                      <Text style={styles.dayTagText}>{getWeekdayName(w, language)}</Text>
                     </View>
                   ))}
                 </View>
@@ -62,13 +76,19 @@ export default function DeitiesDirectoryScreen() {
       </View>
 
       <View style={COMMON_STYLES.card}>
-        <Text style={COMMON_STYLES.sectionTitle}>प्रमुख हिंदू पर्व एवं व्रत परिचय</Text>
+        <Text style={COMMON_STYLES.sectionTitle}>{t('deitiesFestivalsTitle')}</Text>
         <View style={{ marginTop: 12, gap: 12 }}>
           {FESTIVAL_GUIDES.map((fest) => (
             <View key={fest.id} style={styles.festBox}>
-              <Text style={styles.title}>{fest.nameHindi} ({fest.nameEnglish})</Text>
-              <Text style={[COMMON_STYLES.mutedText, { marginTop: 2 }]}>{fest.timingNoteHindi}</Text>
-              <Text style={[COMMON_STYLES.bodyText, { marginTop: 4 }]}>{fest.descriptionHindi}</Text>
+              <Text style={styles.title}>
+                {getFestivalName(fest, language)} ({language === 'en' ? fest.nameHindi : fest.nameEnglish})
+              </Text>
+              <Text style={[COMMON_STYLES.mutedText, { marginTop: 2 }]}>
+                {getFestivalTiming(fest, language)}
+              </Text>
+              <Text style={[COMMON_STYLES.bodyText, { marginTop: 4 }]}>
+                {getFestivalDescription(fest, language)}
+              </Text>
             </View>
           ))}
         </View>

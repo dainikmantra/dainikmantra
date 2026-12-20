@@ -11,13 +11,18 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BRAND } from '@dainikmantra/shared';
+import {
+  BRAND,
+  getMantraMeaning,
+  getMantraTitle,
+} from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
 import { CircularProgressSvg } from '../../src/components/CircularProgressSvg';
 import { StateNotice } from '../../src/components/StateNotice';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
 function formatSecs(totalSeconds: number): string {
@@ -28,6 +33,7 @@ function formatSecs(totalSeconds: number): string {
 
 export default function JaapScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const params = useLocalSearchParams<{ slug?: string }>();
   const { mantras, getMantraBySlug } = useDevotionalContent();
 
@@ -90,11 +96,11 @@ export default function JaapScreen() {
   const confirmReset = () => {
     if (activeJaap.count === 0) return;
     Alert.alert(
-      'जप रीसेट करें?',
-      'क्या आप वर्तमान जप गिनती को शून्य (0) करना चाहते हैं?',
+      t('jaapResetDialogTitle'),
+      t('jaapResetDialogBody'),
       [
-        { text: 'रद्द करें', style: 'cancel' },
-        { text: 'हाँ, रीसेट करें', style: 'destructive', onPress: resetJaap },
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('jaapResetConfirm'), style: 'destructive', onPress: resetJaap },
       ]
     );
   };
@@ -102,7 +108,7 @@ export default function JaapScreen() {
   const applyCustomTarget = () => {
     const parsed = Number.parseInt(customInput, 10);
     if (Number.isNaN(parsed) || parsed < 1 || parsed > 10008) {
-      setCustomErr('1 से 10008 के बीच मान्य संख्या लिखें।');
+      setCustomErr(t('jaapCustomTargetError'));
       return;
     }
     setCustomErr(null);
@@ -112,11 +118,11 @@ export default function JaapScreen() {
 
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
-      <BrandHeader title="मंत्र जप काउंटर" showMusicShortcut />
+      <BrandHeader title={t('jaapHeaderTitle')} showMusicShortcut />
       <LockedFeatureWrapper
         variant="screen"
-        titleHindi="मंत्र जप काउंटर अनलॉक करें"
-        descriptionHindi="11, 21, 51, 108 व कस्टम लक्ष्य, कंपन फीडबैक एवं क्लाउड इतिहास सहेजने के लिए 2-दिन ट्रायल शुरू करें।"
+        titleHindi={t('lockJaapTitle')}
+        descriptionHindi={t('lockJaapDesc')}
       >
         <ScrollView
           contentContainerStyle={COMMON_STYLES.contentContainer}
@@ -125,12 +131,18 @@ export default function JaapScreen() {
         <View style={styles.statusRow}>
           <View style={COMMON_STYLES.badge}>
             <Text style={COMMON_STYLES.badgeText}>
-              {user ? (isOffline ? 'ऑफ़लाइन स्थानीय कतार' : 'क्लाउड सिंक सक्रिय') : 'अतिथि स्थानीय सत्र'}
+              {user
+                ? isOffline
+                  ? t('jaapLocalOffline')
+                  : t('jaapCloudSynced')
+                : t('jaapGuestLocal')}
             </Text>
           </View>
           {pendingSyncCount > 0 && user && (
             <Pressable onPress={() => void syncPendingNow()} style={COMMON_STYLES.softBtn}>
-              <Text style={styles.smallLink}>सिंक लंबित ({pendingSyncCount})</Text>
+              <Text style={styles.smallLink}>
+                {t('jaapHistorySyncBtn', { count: pendingSyncCount })}
+              </Text>
             </Pressable>
           )}
         </View>
@@ -140,8 +152,8 @@ export default function JaapScreen() {
         {wasSessionRestored && activeJaap.count > 0 && (
           <StateNotice
             variant="info"
-            message={`पिछला अधूरा सत्र (${currentMantra?.titleHindi}: ${activeJaap.count}/${activeJaap.target}) पुनर्स्थापित हुआ।`}
-            actionLabel="जारी रखें"
+            message={`${t('jaapSessionRestored')} (${currentMantra ? getMantraTitle(currentMantra, language) : ''}: ${activeJaap.count}/${activeJaap.target})`}
+            actionLabel={t('jaapResume')}
             onAction={() => {
               resumeJaap();
               dismissRestoredNotice();
@@ -151,7 +163,7 @@ export default function JaapScreen() {
 
         {/* Mantra Selector */}
         <View style={COMMON_STYLES.card}>
-          <Text style={styles.label}>मंत्र चुनें:</Text>
+          <Text style={styles.label}>{t('jaapSelectMantra')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mantraPills}>
             {mantras.slice(0, 14).map((m) => {
               const active = m.slug === currentMantra?.slug;
@@ -162,7 +174,7 @@ export default function JaapScreen() {
                   style={[styles.mantraPill, active && styles.mantraPillActive]}
                 >
                   <Text style={[styles.mantraPillText, active && { color: '#FFFFFF' }]}>
-                    {m.titleHindi}
+                    {getMantraTitle(m, language)}
                   </Text>
                 </Pressable>
               );
@@ -175,18 +187,20 @@ export default function JaapScreen() {
                 <Text style={COMMON_STYLES.sanskritText}>{currentMantra.sanskritDevanagari}</Text>
               </View>
               <Text style={COMMON_STYLES.bodyText}>
-                <Text style={{ fontWeight: '700' }}>उच्चारण: </Text>
+                <Text style={{ fontWeight: '700' }}>{t('homePronunciationLabel')}: </Text>
                 {currentMantra.hindiPronunciation}
               </Text>
               <Text style={COMMON_STYLES.mutedText}>
-                <Text style={{ fontWeight: '700', color: COLORS.text }}>अर्थ: </Text>
-                {currentMantra.hindiMeaning}
+                <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                  {t('homeMeaningLabel')}:{' '}
+                </Text>
+                {getMantraMeaning(currentMantra, language)}
               </Text>
               <Pressable
                 onPress={() => router.push(`/mantras/${currentMantra.slug}`)}
                 style={{ alignSelf: 'flex-start' }}
               >
-                <Text style={styles.smallLink}>संपूर्ण विवरण व शब्दार्थ देखें →</Text>
+                <Text style={styles.smallLink}>{t('mantraFullDetailsBtn')} →</Text>
               </Pressable>
             </View>
           )}
@@ -196,7 +210,9 @@ export default function JaapScreen() {
         <View style={[COMMON_STYLES.cardHighlight, { alignItems: 'center', gap: 16 }]}>
           <View style={styles.timerRow}>
             <Ionicons name="time-outline" size={16} color={COLORS.textMuted} />
-            <Text style={COMMON_STYLES.mutedText}>अवधि: {formatSecs(displaySeconds)}</Text>
+            <Text style={COMMON_STYLES.mutedText}>
+              {t('jaapDurationLabel')} {formatSecs(displaySeconds)}
+            </Text>
           </View>
 
           <Pressable
@@ -211,25 +227,23 @@ export default function JaapScreen() {
               pressed && { transform: [{ scale: 0.97 }] },
               activeJaap.isPaused && { opacity: 0.55 },
             ]}
-            accessibilityLabel="जप गिनती बढ़ाएँ"
+            accessibilityLabel={t('jaapTapA11y')}
           >
             <CircularProgressSvg current={activeJaap.count} target={activeJaap.target} size={208} />
           </Pressable>
 
           <Text style={styles.tapHint}>
-            {activeJaap.isPaused
-              ? 'सत्र रुका हुआ है — जारी रखने के लिए Resume दबाएँ'
-              : 'प्रत्येक मंत्र उच्चारण पर गोले को स्पर्श करें'}
+            {activeJaap.isPaused ? t('jaapTapPausedHint') : t('jaapTapHint')}
           </Text>
 
           {isCompleted && (
             <View style={{ width: '100%', gap: 10 }}>
               <StateNotice
                 variant="success"
-                message={`साधना पूर्ण! आपने ${activeJaap.target} जप (${formatSecs(displaySeconds)}) पूरे किए।`}
+                message={`${t('jaapCompletionMessage', { target: activeJaap.target })} (${formatSecs(displaySeconds)})`}
               />
               <Pressable onPress={startFreshJaapRound} style={COMMON_STYLES.primaryBtn}>
-                <Text style={COMMON_STYLES.primaryBtnText}>नया जप चक्र शुरू करें</Text>
+                <Text style={COMMON_STYLES.primaryBtnText}>{t('jaapStartFreshRound')}</Text>
               </Pressable>
             </View>
           )}
@@ -242,7 +256,7 @@ export default function JaapScreen() {
               style={[COMMON_STYLES.softBtn, activeJaap.count === 0 && { opacity: 0.45 }]}
             >
               <Ionicons name="arrow-undo-outline" size={17} color={COLORS.secondary} />
-              <Text style={styles.controlText}>Undo</Text>
+              <Text style={styles.controlText}>{t('jaapUndo')}</Text>
             </Pressable>
 
             <Pressable
@@ -254,7 +268,9 @@ export default function JaapScreen() {
                 size={17}
                 color={COLORS.secondary}
               />
-              <Text style={styles.controlText}>{activeJaap.isPaused ? 'Resume' : 'Pause'}</Text>
+              <Text style={styles.controlText}>
+                {activeJaap.isPaused ? t('jaapResume') : t('jaapPause')}
+              </Text>
             </Pressable>
 
             <Pressable
@@ -263,7 +279,7 @@ export default function JaapScreen() {
               style={[COMMON_STYLES.softBtn, activeJaap.count === 0 && { opacity: 0.45 }]}
             >
               <Ionicons name="refresh-outline" size={17} color={COLORS.secondary} />
-              <Text style={styles.controlText}>Reset</Text>
+              <Text style={styles.controlText}>{t('jaapReset')}</Text>
             </Pressable>
 
             <Pressable onPress={toggleVibration} style={COMMON_STYLES.softBtn}>
@@ -273,7 +289,7 @@ export default function JaapScreen() {
                 color={COLORS.secondary}
               />
               <Text style={styles.controlText}>
-                कंपन: {vibrationEnabled ? 'ON' : 'OFF'}
+                {vibrationEnabled ? t('jaapVibrationOn') : t('jaapVibrationOff')}
               </Text>
             </Pressable>
           </View>
@@ -281,7 +297,7 @@ export default function JaapScreen() {
 
         {/* Target Selection */}
         <View style={COMMON_STYLES.card}>
-          <Text style={styles.label}>जप लक्ष्य (11, 21, 51, 108 या कस्टम)</Text>
+          <Text style={styles.label}>{t('jaapTargetHeading')}</Text>
           <View style={styles.targetsRow}>
             {BRAND.jaapPresets.map((preset) => {
               const selected = activeJaap.target === preset;
@@ -302,13 +318,13 @@ export default function JaapScreen() {
           <View style={styles.customRow}>
             <TextInput
               style={[COMMON_STYLES.input, { flex: 1 }]}
-              placeholder="कस्टम संख्या (जैसे 54)"
+              placeholder={t('jaapCustomPlaceholder')}
               keyboardType="number-pad"
               value={customInput}
               onChangeText={setCustomInput}
             />
             <Pressable onPress={applyCustomTarget} style={COMMON_STYLES.outlineBtn}>
-              <Text style={COMMON_STYLES.outlineBtnText}>लागू करें</Text>
+              <Text style={COMMON_STYLES.outlineBtnText}>{t('jaapApplyTargetBtn')}</Text>
             </Pressable>
           </View>
           {customErr && <Text style={styles.errText}>{customErr}</Text>}
@@ -316,31 +332,37 @@ export default function JaapScreen() {
 
         {/* Recent History */}
         <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>जप इतिहास ({jaapHistory.length})</Text>
+          <Text style={COMMON_STYLES.sectionTitle}>
+            {t('jaapHistoryTitle', { count: jaapHistory.length })}
+          </Text>
           {jaapHistory.length === 0 ? (
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 8 }]}>
-              अभी कोई पूर्ण या रुका हुआ जप सत्र दर्ज नहीं है।
+              {t('jaapHistoryEmpty')}
             </Text>
           ) : (
             <View style={{ marginTop: 10, gap: 8 }}>
-              {jaapHistory.slice(0, 8).map((item) => (
-                <View key={item.id} style={styles.historyRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.historyTitle}>{item.mantraTitleHindi}</Text>
-                    <Text style={COMMON_STYLES.mutedText}>
-                      {item.completedCount}/{item.targetCount} • {formatSecs(item.durationSeconds)} • {item.dateIst}
+              {jaapHistory.slice(0, 8).map((item) => {
+                const linked = getMantraBySlug(item.mantraSlug);
+                const label = linked ? getMantraTitle(linked, language) : item.mantraTitleHindi;
+                return (
+                  <View key={item.id} style={styles.historyRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.historyTitle}>{label}</Text>
+                      <Text style={COMMON_STYLES.mutedText}>
+                        {item.completedCount}/{item.targetCount} • {formatSecs(item.durationSeconds)} • {item.dateIst}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.statusBadge,
+                        item.status === 'completed' ? { color: COLORS.success } : { color: COLORS.warning },
+                      ]}
+                    >
+                      {item.status === 'completed' ? t('jaapStatusCompleted') : t('jaapStatusPaused')}
                     </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.statusBadge,
-                      item.status === 'completed' ? { color: COLORS.success } : { color: COLORS.warning },
-                    ]}
-                  >
-                    {item.status === 'completed' ? 'पूर्ण' : 'रुका'}
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
         </View>

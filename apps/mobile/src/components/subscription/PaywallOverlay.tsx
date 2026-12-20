@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTranslation } from '../../i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../lib/theme';
 
 interface PaywallOverlayProps {
@@ -14,13 +15,18 @@ interface PaywallOverlayProps {
 }
 
 export function PaywallOverlay({
-  titleHindi = 'प्रीमियम साधना सामग्री अनलॉक करें',
-  descriptionHindi = '₹1 UPI AutoPay मैंडेट सत्यापन (पूर्ण ₹1 रिफ़ंड) के साथ 2 दिन का निःशुल्क ट्रायल शुरू करें।',
-  ctaLabelHindi = 'अनलॉक करें (2-दिन निःशुल्क ट्रायल)',
+  titleHindi,
+  descriptionHindi,
+  ctaLabelHindi,
   compact = false,
   onUnlock,
   onBackHome,
 }: PaywallOverlayProps) {
+  const { t } = useTranslation();
+  const titleText = titleHindi ?? t('paywallDefaultTitle');
+  const descText = descriptionHindi ?? t('paywallDefaultDesc');
+  const ctaText = ctaLabelHindi ?? t('paywallCtaTrial');
+
   return (
     <View style={styles.container} pointerEvents="auto">
       <BlurView
@@ -35,9 +41,9 @@ export function PaywallOverlay({
         <View style={styles.lockBadge}>
           <Ionicons name="lock-closed" size={compact ? 18 : 22} color={COLORS.secondary} />
         </View>
-        <Text style={[styles.title, compact && { fontSize: 15 }]}>{titleHindi}</Text>
+        <Text style={[styles.title, compact && { fontSize: 15 }]}>{titleText}</Text>
         <Text style={[styles.desc, compact && { fontSize: 12.5, lineHeight: 18 }]}>
-          {descriptionHindi}
+          {descText}
         </Text>
 
         <Pressable
@@ -46,14 +52,14 @@ export function PaywallOverlay({
         >
           <Ionicons name="sparkles" size={16} color="#FFFFFF" />
           <Text style={[COMMON_STYLES.primaryBtnText, compact && { fontSize: 13.5 }]}>
-            {ctaLabelHindi}
+            {ctaText}
           </Text>
         </Pressable>
 
         {!compact && onBackHome && (
           <Pressable onPress={onBackHome} style={[COMMON_STYLES.softBtn, { marginTop: 8 }]}>
             <Ionicons name="home-outline" size={16} color={COLORS.secondary} />
-            <Text style={styles.homeText}>होम स्क्रीन पर जाएँ</Text>
+            <Text style={styles.homeText}>{t('paywallBackHome')}</Text>
           </Pressable>
         )}
       </View>

@@ -1,3 +1,4 @@
+import type { AppLanguage } from '@dainikmantra/shared';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { humanizeBackendError } from '../lib/errorMessages';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -52,17 +53,28 @@ function isSmsConfigError(rawMessage: string): boolean {
   );
 }
 
-export async function sendPhoneOtp(rawDigits: string): Promise<AuthResult<{ e164: string }>> {
+export async function sendPhoneOtp(
+  rawDigits: string,
+  language: AppLanguage = 'hi'
+): Promise<AuthResult<{ e164: string }>> {
+  const isEn = language === 'en';
   const digits = sanitizeIndianPhoneDigits(rawDigits);
   if (!isValidIndianMobile(digits)) {
     return {
       ok: false,
-      message: 'कृपया 10 अंकों का मान्य भारतीय मोबाइल नंबर दर्ज करें (6-9 से शुरू)।',
+      message: isEn
+        ? 'Please enter a valid 10-digit Indian mobile number (starting with 6–9).'
+        : 'कृपया 10 अंकों का मान्य भारतीय मोबाइल नंबर दर्ज करें (6-9 से शुरू)।',
     };
   }
 
   if (!isSupabaseConfigured || !supabase) {
-    return { ok: false, message: 'बैकएंड प्रमाणीकरण कॉन्फ़िगर नहीं है।' };
+    return {
+      ok: false,
+      message: isEn
+        ? 'Backend authentication is not configured yet.'
+        : 'बैकएंड प्रमाणीकरण कॉन्फ़िगर नहीं है।',
+    };
   }
 
   const e164 = formatIndianE164(digits);
@@ -76,8 +88,14 @@ export async function sendPhoneOtp(rawDigits: string): Promise<AuthResult<{ e164
       ok: false,
       smsProviderUnconfigured: providerBlocked,
       message: providerBlocked
-        ? 'लाइव SMS प्रदाता अभी कॉन्फ़िगर नहीं है। QA के लिए Supabase Dashboard में Test Phone Numbers सेट करें या डेवलपमेंट सिमुलेशन मोड का उपयोग करें।'
-        : humanizeBackendError(error.message, 'OTP भेजने में समस्या हुई। कृपया पुनः प्रयास करें।'),
+        ? isEn
+          ? 'Live SMS provider is not configured yet. Configure Supabase Test Phone Numbers or use the Development Simulation panel.'
+          : 'लाइव SMS प्रदाता अभी कॉन्फ़िगर नहीं है। QA के लिए Supabase Dashboard में Test Phone Numbers सेट करें या डेवलपमेंट सिमुलेशन मोड का उपयोग करें।'
+        : humanizeBackendError(
+            error.message,
+            isEn ? 'Could not send OTP. Please try again.' : 'OTP भेजने में समस्या हुई। कृपया पुनः प्रयास करें।',
+            language
+          ),
     };
   }
 
@@ -85,7 +103,9 @@ export async function sendPhoneOtp(rawDigits: string): Promise<AuthResult<{ e164
     ok: true,
     data: { e164 },
     cooldownSeconds: 60,
-    message: `${maskIndianPhone(digits)} पर 6-अंकीय OTP भेजा गया है।`,
+    message: isEn
+      ? `A 6-digit OTP has been sent to ${maskIndianPhone(digits)}.`
+      : `${maskIndianPhone(digits)} पर 6-अंकीय OTP भेजा गया है।`,
   };
 }
 
@@ -93,18 +113,34 @@ export async function verifyPhoneOtp(payload: {
   digits: string;
   token: string;
   fullName?: string;
+  language?: AppLanguage;
 }): Promise<AuthResult<{ user: User; session: Session }>> {
+  const language = payload.language ?? 'hi';
+  const isEn = language === 'en';
   const digits = sanitizeIndianPhoneDigits(payload.digits);
   const cleanOtp = payload.token.replace(/\D/g, '');
 
   if (!isValidIndianMobile(digits)) {
-    return { ok: false, message: 'कृपया मान्य 10-अंकीय मोबाइल नंबर दर्ज करें।' };
+    return {
+      ok: false,
+      message: isEn
+        ? 'Please enter a valid 10-digit mobile number.'
+        : 'कृपया मान्य 10-अंकीय मोबाइल नंबर दर्ज करें।',
+    };
   }
   if (cleanOtp.length !== 6) {
-    return { ok: false, message: 'कृपया 6 अंकों का पूरा OTP दर्ज करें।' };
+    return {
+      ok: false,
+      message: isEn ? 'Please enter the complete 6-digit OTP.' : 'कृपया 6 अंकों का पूरा OTP दर्ज करें।',
+    };
   }
   if (!isSupabaseConfigured || !supabase) {
-    return { ok: false, message: 'बैकएंड प्रमाणीकरण कॉन्फ़िगर नहीं है।' };
+    return {
+      ok: false,
+      message: isEn
+        ? 'Backend authentication is not configured yet.'
+        : 'बैकएंड प्रमाणीकरण कॉन्फ़िगर नहीं है।',
+    };
   }
 
   const e164 = formatIndianE164(digits);
@@ -118,8 +154,14 @@ export async function verifyPhoneOtp(payload: {
     return {
       ok: false,
       message: error
-        ? humanizeBackendError(error.message, 'OTP सत्यापन पूरा नहीं हो सका। कृपया पुनः जांचें।')
-        : 'OTP सत्यापन पूरा नहीं हो सका।',
+        ? humanizeBackendError(
+            error.message,
+            isEn ? 'Could not verify OTP. Please check and retry.' : 'OTP सत्यापन पूरा नहीं हो सका। कृपया पुनः जांचें।',
+            language
+          )
+        : isEn
+          ? 'Could not complete OTP verification.'
+          : 'OTP सत्यापन पूरा नहीं हो सका।',
     };
   }
 
@@ -131,7 +173,7 @@ export async function verifyPhoneOtp(payload: {
   return {
     ok: true,
     data: { user: data.user, session: data.session },
-    message: 'मोबाइल सत्यापन सफल हुआ। नमस्ते!',
+    message: isEn ? 'Mobile verification successful. Namaste!' : 'मोबाइल सत्यापन सफल हुआ। नमस्ते!',
   };
 }
 

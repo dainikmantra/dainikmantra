@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BRAND } from '@dainikmantra/shared';
+import { useTranslation } from '../../i18n';
 import { BRAND_LOGO_ASSET } from '../../lib/mediaAssets';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../lib/theme';
 import { isValidIndianMobile, sanitizeIndianPhoneDigits } from '../../services/phoneAuthService';
@@ -42,45 +42,42 @@ export function PhoneLoginScreen({
   onSubmit,
   onContinueGuest,
 }: PhoneLoginScreenProps) {
+  const { language, t } = useTranslation();
   const digitsReady = isValidIndianMobile(phoneDigits);
 
   return (
     <View style={COMMON_STYLES.card}>
       <View style={styles.brandHeader}>
         <Image source={BRAND_LOGO_ASSET} style={styles.logo} resizeMode="contain" />
-        <Text style={styles.tagline}>{BRAND.tagline}</Text>
+        <Text style={styles.tagline}>
+          {language === 'en' ? t('brandTaglineEnglish') : t('brandTagline')}
+        </Text>
         <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 10, fontSize: 22 }]}>
-          स्वागत है! 🙏
+          {t('phoneAuthWelcome')} 🙏
         </Text>
         <Text style={[COMMON_STYLES.mutedText, { textAlign: 'center', marginTop: 4 }]}>
-          अपने मोबाइल नंबर से आगे बढ़ें।
+          {t('phoneAuthSubtitle')}
         </Text>
       </View>
 
       {!isBackendConfigured && (
         <View style={{ marginBottom: 12 }}>
-          <StateNotice
-            variant="warning"
-            message="बैकएंड अभी कॉन्फ़िगर नहीं है। आप डेवलपमेंट सिमुलेशन या अतिथि पूर्वावलोकन का उपयोग कर सकते हैं।"
-          />
+          <StateNotice variant="warning" message={t('phoneAuthBackendMissing')} />
         </View>
       )}
 
       {smsBlocked && (
         <View style={{ marginBottom: 12 }}>
-          <StateNotice
-            variant="warning"
-            message="लाइव SMS प्रदाता अभी सक्रिय नहीं है (वास्तविक मोबाइल पर OTP डिलीवरी अवरुद्ध है)। कृपया टेस्टिंग के लिए Supabase Test Phone Numbers या नीचे दिए डेवलपमेंट सिमुलेशन पैनल का उपयोग करें।"
-          />
+          <StateNotice variant="warning" message={t('phoneAuthSmsBlocked')} />
         </View>
       )}
 
       <View style={{ gap: 12 }}>
         <View style={{ gap: 4 }}>
-          <Text style={styles.label}>साधक का नाम (वैकल्पिक — नए खाते के लिए)</Text>
+          <Text style={styles.label}>{t('phoneAuthNameLabel')}</Text>
           <TextInput
             style={COMMON_STYLES.input}
-            placeholder="जैसे: रमेश शर्मा"
+            placeholder={t('phoneAuthNamePlaceholder')}
             placeholderTextColor={COLORS.textMuted}
             value={fullName}
             onChangeText={onChangeFullName}
@@ -89,7 +86,7 @@ export function PhoneLoginScreen({
         </View>
 
         <View style={{ gap: 4 }}>
-          <Text style={styles.label}>10-अंकीय मोबाइल नंबर</Text>
+          <Text style={styles.label}>{t('phoneAuthNumberLabel')}</Text>
           <View style={styles.phoneRow}>
             <View style={styles.countryBadge}>
               <Text style={styles.countryText}>🇮🇳 +91</Text>
@@ -106,7 +103,7 @@ export function PhoneLoginScreen({
             />
           </View>
           <Text style={[COMMON_STYLES.mutedText, { fontSize: 12 }]}>
-            {phoneDigits.length}/10 अंक {digitsReady ? '• मान्य भारतीय मोबाइल नंबर' : ''}
+            {phoneDigits.length}/10 {digitsReady ? t('phoneAuthValidNumberHint') : ''}
           </Text>
         </View>
 
@@ -123,12 +120,12 @@ export function PhoneLoginScreen({
           ) : (
             <Ionicons name="arrow-forward-circle-outline" size={20} color="#FFFFFF" />
           )}
-          <Text style={COMMON_STYLES.primaryBtnText}>जारी रखें (Continue)</Text>
+          <Text style={COMMON_STYLES.primaryBtnText}>{t('phoneAuthContinueBtn')}</Text>
         </Pressable>
 
         {onContinueGuest && (
           <Pressable onPress={onContinueGuest} style={styles.skipRow}>
-            <Text style={styles.skipText}>लॉगिन के बिना निःशुल्क पूर्वावलोकन देखें →</Text>
+            <Text style={styles.skipText}>{t('phoneAuthGuestSkip')}</Text>
           </Pressable>
         )}
       </View>

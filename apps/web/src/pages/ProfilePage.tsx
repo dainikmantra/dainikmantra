@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Heart, LogIn, LogOut, RefreshCw, Sparkles, User } from 'lucide-react';
-import { RASHIFAL_LIST, type JaapSessionRecord, type RashiKey } from '@dainikmantra/shared';
+import { Bell, Heart, LogIn, LogOut, RefreshCw, Settings, Sparkles, User } from 'lucide-react';
+import {
+  getMantraDeityName,
+  getMantraTitle,
+  getRashiName,
+  RASHIFAL_LIST,
+  SUPPORTED_LANGUAGES,
+  type AppLanguage,
+  type JaapSessionRecord,
+  type RashiKey,
+} from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 import { fetchJaapHistoryPage } from '../services/userSyncService';
 
 const HISTORY_PAGE_SIZE = 5;
 
 export function ProfilePage() {
+  const { language, setLanguage, t } = useTranslation();
   const {
     user,
     syncNotice,
@@ -26,7 +37,6 @@ export function ProfilePage() {
   const { getMantraBySlug } = useDevotionalContent();
 
   const [nameInput, setNameInput] = useState(user?.fullName ?? '');
-  const [langInput, setLangInput] = useState<'hi' | 'en'>(user?.preferredLanguage ?? 'hi');
   const [savedNotice, setSavedNotice] = useState(false);
   const [reminderSavedNotice, setReminderSavedNotice] = useState<string | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
@@ -39,7 +49,6 @@ export function ProfilePage() {
   useEffect(() => {
     if (user) {
       setNameInput(user.fullName);
-      setLangInput(user.preferredLanguage);
     }
   }, [user]);
 
@@ -74,7 +83,7 @@ export function ProfilePage() {
     e.preventDefault();
     updatePreferences({
       fullName: nameInput,
-      preferredLanguage: langInput,
+      preferredLanguage: language,
       selectedRashi,
     });
     setSavedNotice(true);
@@ -84,7 +93,7 @@ export function ProfilePage() {
   const handleRequestPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setPermissionState('unsupported');
-      setReminderSavedNotice('यह ब्राउज़र पुश सूचना का समर्थन नहीं करता; मोबाइल ऐप (Phase 6) में यह सुविधा उपलब्ध होगी।');
+      setReminderSavedNotice(t('profilePermissionDenied'));
       return;
     }
     try {
@@ -92,11 +101,11 @@ export function ProfilePage() {
       setPermissionState(result);
       setReminderSavedNotice(
         result === 'granted'
-          ? 'सूचना अनुमति प्राप्त हुई। रिमाइंडर प्राथमिकताएँ स्थानीय रूप से सहेजी गई हैं।'
-          : 'सूचना अनुमति अस्वीकृत या विलंबित है — बिना आपकी अनुमति के कोई सूचना नहीं भेजी जाएगी।'
+          ? t('settingsNotificationsSaved')
+          : t('profilePermissionDenied')
       );
     } catch {
-      setReminderSavedNotice('सूचना अनुमति जांचने में त्रुटि हुई।');
+      setReminderSavedNotice(t('profilePermissionDenied'));
     }
   };
 
@@ -105,26 +114,34 @@ export function ProfilePage() {
       <div className="container" style={{ maxWidth: 940 }}>
         <div className="section-header">
           <div>
-            <span className="badge">साधक प्रोफ़ाइल, प्राथमिकताएँ एवं रिमाइंडर</span>
+            <span className="badge">{t('profileWebBadge')}</span>
             <h1 className="section-title" style={{ marginTop: 10 }}>
-              मेरा प्रोफ़ाइल (User Profile)
+              {t('profileWebTitle')}
             </h1>
           </div>
           {user ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link to="/settings" className="btn btn-soft btn-sm">
+                <Settings size={15} /> {t('settingsTitle')}
+              </Link>
               {pendingSyncCount > 0 && (
                 <button type="button" className="btn btn-soft btn-sm" onClick={() => void syncPendingNow()}>
-                  <RefreshCw size={15} /> ऑफ़लाइन जप सिंक ({pendingSyncCount})
+                  <RefreshCw size={15} /> {t('profileSyncOfflineJaap', { count: pendingSyncCount })}
                 </button>
               )}
               <button type="button" className="btn btn-outline btn-sm" onClick={() => void logoutSession()}>
-                <LogOut size={16} /> Logout
+                <LogOut size={16} /> {t('profileLogoutBtn')}
               </button>
             </div>
           ) : (
-            <Link to="/auth" className="btn btn-primary btn-sm">
-              <LogIn size={16} /> Login / Register
-            </Link>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link to="/settings" className="btn btn-soft btn-sm">
+                <Settings size={15} /> {t('settingsTitle')}
+              </Link>
+              <Link to="/auth" className="btn btn-primary btn-sm">
+                <LogIn size={16} /> {t('navLoginRegister')}
+              </Link>
+            </div>
           )}
         </div>
 
@@ -154,12 +171,10 @@ export function ProfilePage() {
             </div>
             <div>
               <h2 style={{ margin: 0, color: 'var(--color-secondary)' }}>
-                {user ? user.fullName : 'अतिथि साधक (Guest Visitor)'}
+                {user ? user.fullName : t('profileGuestTitle')}
               </h2>
               <div style={{ color: 'var(--color-text-muted)', fontSize: '0.94rem' }}>
-                {user
-                  ? user.email
-                  : 'पसंदीदा मंत्र, जप सत्र, राशि और रिमाइंडर सेटिंग्स अभी आपके ब्राउज़र में सहेजी जा रही हैं।'}
+                {user ? user.email : t('profileGuestWebDesc')}
               </div>
             </div>
           </div>
@@ -168,7 +183,7 @@ export function ProfilePage() {
             {user && (
               <div>
                 <label htmlFor="profile-name" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                  नाम (Name)
+                  {t('profileNameLabel')}
                 </label>
                 <input
                   id="profile-name"
@@ -182,7 +197,7 @@ export function ProfilePage() {
 
             <div>
               <label htmlFor="profile-rashi" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                मेरी राशि (Zodiac Sign)
+                {t('profileRashiLabel')}
               </label>
               <select
                 id="profile-rashi"
@@ -192,7 +207,7 @@ export function ProfilePage() {
               >
                 {RASHIFAL_LIST.map((r) => (
                   <option key={r.key} value={r.key}>
-                    {r.symbol} {r.nameHindi} ({r.nameEnglish})
+                    {r.symbol} {getRashiName(r, language)} ({language === 'en' ? r.nameHindi : r.nameEnglish})
                   </option>
                 ))}
               </select>
@@ -200,29 +215,32 @@ export function ProfilePage() {
 
             <div>
               <label htmlFor="profile-lang" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                पसंदीदा भाषा (Language)
+                {t('profileLanguageLabel')}
               </label>
               <select
                 id="profile-lang"
                 className="select-field"
-                value={langInput}
-                onChange={(e) => setLangInput(e.target.value as 'hi' | 'en')}
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as AppLanguage)}
               >
-                <option value="hi">हिंदी / संस्कृत (Hindi)</option>
-                <option value="en">English + Sanskrit</option>
+                {SUPPORTED_LANGUAGES.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.nativeLabel} ({language === 'en' ? opt.subtitleEn : opt.subtitleHi})
+                  </option>
+                ))}
               </select>
             </div>
 
             <div>
               <button type="submit" className="btn btn-primary btn-sm" style={{ width: '100%' }}>
-                प्राथमिकताएँ सहेजें
+                {t('profileSavePrefsBtn')}
               </button>
             </div>
           </form>
 
           {savedNotice && (
             <div style={{ marginTop: 12, color: 'var(--color-success)', fontWeight: 600 }}>
-              प्राथमिकताएँ सुरक्षित रूप से सहेजी गईं।
+              {t('profileSavedPrefsNotice')}
             </div>
           )}
         </div>
@@ -231,15 +249,15 @@ export function ProfilePage() {
         <div className="card" style={{ marginBottom: 24 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <h2 style={{ margin: 0, fontSize: '1.22rem', color: 'var(--color-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Bell size={20} /> दैनिक पूजा एवं मंत्र रिमाइंडर (Daily Reminders — Local Demo)
+              <Bell size={20} /> {t('profileRemindersTitle')}
             </h2>
             <span className="badge badge-soft">
-              अनुमति स्थिति: {permissionState}
+              {permissionState}
             </span>
           </div>
 
           <p className="font-hindi" style={{ margin: '0 0 16px', fontSize: '0.94rem', color: 'var(--color-text-muted)' }}>
-            बिना आपकी स्पष्ट अनुमति के कभी कोई सूचना (Notification) नहीं भेजी जाएगी। समय भारतीय मानक समय (IST) के अनुसार सहेजा जाता है; मोबाइल पुश सेवा Phase 5/6 में जुड़ेगी।
+            {t('profileRemindersNote')}
           </p>
 
           <div className="grid-3" style={{ alignItems: 'center', marginBottom: 16 }}>
@@ -259,11 +277,11 @@ export function ProfilePage() {
                 type="checkbox"
                 checked={reminderPrefs.dailyPoojaEnabled}
                 onChange={(e) => {
-                  updateReminderPrefs({ dailyPoojaEnabled: e.target.checked });
-                  setReminderSavedNotice('दैनिक पूजा रिमाइंडर सेटिंग अपडेट की गई।');
+                  void updateReminderPrefs({ dailyPoojaEnabled: e.target.checked });
+                  setReminderSavedNotice(t('settingsNotificationsSaved'));
                 }}
               />
-              <span className="font-hindi" style={{ fontWeight: 600 }}>दैनिक पूजा रिमाइंडर</span>
+              <span className="font-hindi" style={{ fontWeight: 600 }}>{t('profilePoojaReminder')}</span>
             </label>
 
             <label
@@ -282,16 +300,16 @@ export function ProfilePage() {
                 type="checkbox"
                 checked={reminderPrefs.dailyMantraEnabled}
                 onChange={(e) => {
-                  updateReminderPrefs({ dailyMantraEnabled: e.target.checked });
-                  setReminderSavedNotice('दैनिक मंत्र जप रिमाइंडर सेटिंग अपडेट की गई।');
+                  void updateReminderPrefs({ dailyMantraEnabled: e.target.checked });
+                  setReminderSavedNotice(t('settingsNotificationsSaved'));
                 }}
               />
-              <span className="font-hindi" style={{ fontWeight: 600 }}>दैनिक मंत्र जप रिमाइंडर</span>
+              <span className="font-hindi" style={{ fontWeight: 600 }}>{t('profileMantraReminder')}</span>
             </label>
 
             <div>
               <label htmlFor="reminder-time" style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, marginBottom: 4 }}>
-                पसंदीदा समय (IST)
+                {t('profileReminderTime')}
               </label>
               <input
                 id="reminder-time"
@@ -299,8 +317,8 @@ export function ProfilePage() {
                 className="input-field"
                 value={reminderPrefs.preferredTime}
                 onChange={(e) => {
-                  updateReminderPrefs({ preferredTime: e.target.value });
-                  setReminderSavedNotice('पसंदीदा रिमाइंडर समय सहेजा गया।');
+                  void updateReminderPrefs({ preferredTime: e.target.value });
+                  setReminderSavedNotice(t('settingsNotificationsSaved'));
                 }}
               />
             </div>
@@ -308,7 +326,7 @@ export function ProfilePage() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <button type="button" className="btn btn-outline btn-sm" onClick={handleRequestPermission}>
-              सूचना अनुमति जांचें / अनुमति दें
+              {t('settingsMenuNotifications')}
             </button>
             {reminderSavedNotice && (
               <span className="font-hindi" style={{ fontSize: '0.9rem', color: 'var(--color-secondary)' }}>
@@ -322,11 +340,11 @@ export function ProfilePage() {
         <div className="grid-2">
           <div className="card">
             <h2 style={{ margin: '0 0 14px', fontSize: '1.2rem', color: 'var(--color-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Heart size={19} /> पसंदीदा मंत्र ({favoriteMantras.length})
+              <Heart size={19} /> {t('profileFavMantrasTitle', { count: favoriteMantras.length })}
             </h2>
             {favoriteMantras.length === 0 ? (
               <p className="font-hindi" style={{ color: 'var(--color-text-muted)' }}>
-                अभी कोई मंत्र पसंदीदा में नहीं जोड़ा गया है।
+                {t('profileFavMantrasEmpty')}
               </p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -345,11 +363,15 @@ export function ProfilePage() {
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 700, color: 'var(--color-secondary)' }}>{m.titleHindi}</div>
-                      <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>{m.deityHindi}</div>
+                      <div style={{ fontWeight: 700, color: 'var(--color-secondary)' }}>
+                        {getMantraTitle(m, language)}
+                      </div>
+                      <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
+                        {getMantraDeityName(m, language)}
+                      </div>
                     </div>
                     <Link to={`/jaap/${m.slug}`} className="btn btn-outline btn-sm">
-                      <Sparkles size={15} /> जप
+                      <Sparkles size={15} /> {t('navJaap')}
                     </Link>
                   </div>
                 ))}
@@ -359,7 +381,7 @@ export function ProfilePage() {
 
           <div className="card">
             <h2 style={{ margin: '0 0 14px', fontSize: '1.2rem', color: 'var(--color-secondary)' }}>
-              मेरा जप इतिहास ({Math.max(jaapHistory.length, cloudHistory.totalCount)})
+              {t('profileJaapHistoryTitle', { count: Math.max(jaapHistory.length, cloudHistory.totalCount) })}
             </h2>
             {(() => {
               const displayItems =
@@ -373,38 +395,42 @@ export function ProfilePage() {
               if (cloudHistory.loading && displayItems.length === 0) {
                 return (
                   <p className="font-hindi" style={{ color: 'var(--color-text-muted)' }}>
-                    जप इतिहास लोड हो रहा है...
+                    {t('loading')}
                   </p>
                 );
               }
               if (displayItems.length === 0) {
                 return (
                   <p className="font-hindi" style={{ color: 'var(--color-text-muted)' }}>
-                    अभी कोई जप सत्र दर्ज नहीं है। जप काउंटर पर 11, 21, 51 या 108 जप पूर्ण करें।
+                    {t('profileJaapHistoryEmpty')}
                   </p>
                 );
               }
               return (
                 <>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {displayItems.map((item) => (
-                      <div
-                        key={item.id}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          padding: '10px 14px',
-                          borderRadius: 'var(--radius-sm)',
-                          backgroundColor: 'var(--color-bg)',
-                          border: '1px solid var(--color-border)',
-                        }}
-                      >
-                        <span>
-                          <strong>{item.mantraTitleHindi}</strong> ({item.completedCount}/{item.targetCount})
-                        </span>
-                        <span style={{ fontSize: '0.86rem', color: 'var(--color-text-muted)' }}>{item.dateIst}</span>
-                      </div>
-                    ))}
+                    {displayItems.map((item) => {
+                      const linked = getMantraBySlug(item.mantraSlug);
+                      const label = linked ? getMantraTitle(linked, language) : item.mantraTitleHindi;
+                      return (
+                        <div
+                          key={item.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            padding: '10px 14px',
+                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor: 'var(--color-bg)',
+                            border: '1px solid var(--color-border)',
+                          }}
+                        >
+                          <span>
+                            <strong>{label}</strong> ({item.completedCount}/{item.targetCount})
+                          </span>
+                          <span style={{ fontSize: '0.86rem', color: 'var(--color-text-muted)' }}>{item.dateIst}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                   {totalPages > 1 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
@@ -414,10 +440,10 @@ export function ProfilePage() {
                         disabled={historyPage <= 1}
                         onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                       >
-                        पिछला
+                        {t('previous')}
                       </button>
                       <span style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
-                        पृष्ठ {historyPage} / {totalPages}
+                        {t('pageOf', { page: historyPage, total: totalPages })}
                       </span>
                       <button
                         type="button"
@@ -425,7 +451,7 @@ export function ProfilePage() {
                         disabled={historyPage >= totalPages}
                         onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
                       >
-                        अगला
+                        {t('next')}
                       </button>
                     </div>
                   )}

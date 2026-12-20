@@ -2,18 +2,26 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, BookMarked, CheckCircle, Search, Sparkles } from 'lucide-react';
 import {
+  getDeityName,
+  getMantraCategoryTitle,
+  getMantraDeityName,
+  getMantraMeaning,
+  getMantraSourceReference,
+  getMantraTitle,
   MANTRA_CATEGORIES,
   type Mantra,
   type MantraCategoryKey,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 import { fetchMantrasPaginated } from '../services/contentService';
 import { isSupabaseConfigured } from '../lib/supabase';
 
 const MANTRAS_PAGE_SIZE = 8;
 
 export function MantraLibraryPage() {
+  const { language, t } = useTranslation();
   const { deities, mantras, deityUuidBySlug, dataSource } = useDevotionalContent();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = (searchParams.get('category') as MantraCategoryKey | 'all') || 'all';
@@ -114,13 +122,13 @@ export function MantraLibraryPage() {
         <div className="section-header">
           <div>
             <span className="badge badge-verified">
-              <CheckCircle size={14} /> {mantras.length} मंत्र ({verifiedCount} VERIFIED)
+              <CheckCircle size={14} /> {mantras.length} ({verifiedCount} {t('verifiedBadge')})
             </span>
             <h1 className="section-title" style={{ marginTop: 10 }}>
-              संस्कृत मंत्र संग्रह (Mantra Library)
+              {t('mantrasHeaderTitle')}
             </h1>
             <p className="section-subtitle">
-              13 श्रेणियाँ — शुद्ध देवनागरी पाठ, हिंदी उच्चारण, शब्दार्थ, अर्थ और पारदर्शी स्रोत स्थिति सहित
+              {t('homeMantraCategoriesTitle')}
             </p>
           </div>
         </div>
@@ -143,13 +151,13 @@ export function MantraLibraryPage() {
                 type="search"
                 className="input-field"
                 style={{ paddingLeft: 44 }}
-                placeholder="मंत्र, देवता, स्रोत या संस्कृत/हिंदी शब्द खोजें..."
+                placeholder={t('mantraSearchPlaceholder')}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setPage(1);
                 }}
-                aria-label="Search Sanskrit mantras"
+                aria-label={t('mantraSearchPlaceholder')}
               />
             </div>
 
@@ -158,12 +166,12 @@ export function MantraLibraryPage() {
                 className="select-field"
                 value={selectedDeity}
                 onChange={(e) => handleDeityChange(e.target.value)}
-                aria-label="Filter mantras by deity"
+                aria-label={t('mantraFilterByDeity')}
               >
-                <option value="all">सभी देवी-देवता (All Deities)</option>
+                <option value="all">{t('mantraAllDeities')}</option>
                 {deities.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.nameHindi} ({d.nameEnglish})
+                    {getDeityName(d, language)} ({language === 'en' ? d.nameHindi : d.nameEnglish})
                   </option>
                 ))}
               </select>
@@ -176,7 +184,7 @@ export function MantraLibraryPage() {
               onClick={() => handleCategoryChange('all')}
               className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-secondary' : 'btn-soft'}`}
             >
-              सभी श्रेणियाँ ({mantras.length})
+              {t('mantraAllCategories')} ({mantras.length})
             </button>
             {MANTRA_CATEGORIES.map((cat) => (
               <button
@@ -185,7 +193,7 @@ export function MantraLibraryPage() {
                 onClick={() => handleCategoryChange(cat.key)}
                 className={`btn btn-sm ${selectedCategory === cat.key ? 'btn-secondary' : 'btn-soft'}`}
               >
-                {cat.code}. {cat.shortLabelHindi}
+                {cat.code}. {getMantraCategoryTitle(cat, language)}
               </button>
             ))}
           </div>
@@ -194,12 +202,12 @@ export function MantraLibraryPage() {
         {/* Results */}
         {pagedResult.loading && visibleMantras.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: 40 }}>
-            <p className="font-hindi" style={{ margin: 0 }}>मंत्र लोड हो रहे हैं...</p>
+            <p className="font-hindi" style={{ margin: 0 }}>{t('loading')}</p>
           </div>
         ) : visibleMantras.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: 40 }}>
             <p className="font-hindi" style={{ fontSize: '1.08rem', margin: '0 0 14px' }}>
-              आपके चयन या खोज के अनुसार कोई मंत्र नहीं मिला।
+              {t('mantraEmptyState')}
             </p>
             <button
               type="button"
@@ -210,7 +218,7 @@ export function MantraLibraryPage() {
                 handleDeityChange('all');
               }}
             >
-              सभी फ़िल्टर रीसेट करें
+              {t('jaapReset')}
             </button>
           </div>
         ) : (
@@ -226,24 +234,29 @@ export function MantraLibraryPage() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <DeityPortrait deityId={mantra.deityId} theme={mantra.deityTheme} deityNameHindi={mantra.deityHindi} variant="thumb" />
+                      <DeityPortrait
+                        deityId={mantra.deityId}
+                        theme={mantra.deityTheme}
+                        deityNameHindi={getMantraDeityName(mantra, language)}
+                        variant="thumb"
+                      />
                       <div>
                         <h2 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--color-secondary)' }}>
-                          {mantra.titleHindi}
+                          {getMantraTitle(mantra, language)}
                         </h2>
                         <div style={{ fontSize: '0.86rem', color: 'var(--color-text-muted)' }}>
-                          {mantra.deityHindi} • {mantra.sourceType}
+                          {getMantraDeityName(mantra, language)} • {mantra.sourceType}
                         </div>
                       </div>
                     </div>
 
                     {isVerified ? (
                       <span className="badge badge-verified" style={{ fontSize: '0.75rem', flexShrink: 0 }}>
-                        <CheckCircle size={13} /> VERIFIED
+                        <CheckCircle size={13} /> {t('verifiedBadge')}
                       </span>
                     ) : (
                       <span className="badge badge-soft" style={{ fontSize: '0.75rem', flexShrink: 0 }}>
-                        <AlertCircle size={13} /> NEEDS_REVIEW
+                        <AlertCircle size={13} /> {t('needsReviewBadge')}
                       </span>
                     )}
                   </div>
@@ -270,11 +283,12 @@ export function MantraLibraryPage() {
                   </div>
 
                   <div className="font-hindi" style={{ fontSize: '0.96rem' }}>
-                    <strong>उच्चारण:</strong> {mantra.hindiPronunciation}
+                    <strong>{t('homePronunciationLabel')}:</strong> {mantra.hindiPronunciation}
                   </div>
 
                   <div className="font-hindi" style={{ fontSize: '0.96rem', color: 'var(--color-text-muted)' }}>
-                    <strong style={{ color: 'var(--color-text)' }}>अर्थ:</strong> {mantra.hindiMeaning}
+                    <strong style={{ color: 'var(--color-text)' }}>{t('homeMeaningLabel')}:</strong>{' '}
+                    {getMantraMeaning(mantra, language)}
                   </div>
 
                   <div
@@ -288,20 +302,22 @@ export function MantraLibraryPage() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, color: 'var(--color-secondary)' }}>
                       <BookMarked size={15} />
-                      स्रोत: {mantra.sourceReference}
+                      {t('sourceLabel')}: {getMantraSourceReference(mantra, language)}
                     </div>
-                    <div style={{ color: 'var(--color-text-muted)', marginTop: 2 }}>
-                      {mantra.verificationNoteHindi}
-                    </div>
+                    {language === 'hi' && (
+                      <div style={{ color: 'var(--color-text-muted)', marginTop: 2 }}>
+                        {mantra.verificationNoteHindi}
+                      </div>
+                    )}
                   </div>
 
                   <div style={{ marginTop: 'auto', paddingTop: 4, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     <Link to={`/mantras/${mantra.slug}`} className="btn btn-outline btn-sm">
-                      Read More (शब्दार्थ व संदर्भ)
+                      {t('mantraFullDetailsBtn')}
                     </Link>
                     <Link to={`/jaap/${mantra.slug}`} className="btn btn-primary btn-sm">
                       <Sparkles size={16} />
-                      Start Jaap
+                      {t('homeStartJaapBtn')}
                     </Link>
                   </div>
                 </article>
@@ -325,10 +341,10 @@ export function MantraLibraryPage() {
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  पिछला पृष्ठ
+                  {t('previous')}
                 </button>
                 <span className="font-hindi" style={{ fontSize: '0.92rem', color: 'var(--color-text-muted)' }}>
-                  पृष्ठ {page} / {totalPages} (कुल {totalCount} मंत्र)
+                  {t('pageOf', { page, total: totalPages })} ({totalCount})
                 </span>
                 <button
                   type="button"
@@ -336,7 +352,7 @@ export function MantraLibraryPage() {
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 >
-                  अगला पृष्ठ
+                  {t('next')}
                 </button>
               </div>
             )}

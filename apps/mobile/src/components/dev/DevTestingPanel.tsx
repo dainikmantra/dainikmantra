@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useMobileState } from '../../context/MobileStateContext';
+import { useTranslation } from '../../i18n';
 import { DEV_SIMULATION_OPTIONS } from '../../lib/devTesting';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../lib/theme';
 
@@ -9,6 +10,7 @@ import { COLORS, COMMON_STYLES, RADIUS } from '../../lib/theme';
  * (`__DEV__` or `preview` build variant). Never rendered in production builds.
  */
 export function DevTestingPanel() {
+  const { language } = useTranslation();
   const {
     devSimEnabled,
     devSimState,
@@ -26,9 +28,13 @@ export function DevTestingPanel() {
       <View style={styles.badgeRow}>
         <Text style={styles.badge}>DEV / QA TESTING ONLY</Text>
       </View>
-      <Text style={COMMON_STYLES.sectionTitle}>सदस्यता व लॉगिन स्थिति सिमुलेटर</Text>
+      <Text style={COMMON_STYLES.sectionTitle}>
+        {language === 'en' ? 'Subscription & Auth Simulator' : 'सदस्यता व लॉगिन स्थिति सिमुलेटर'}
+      </Text>
       <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-        केवल परीक्षण हेतु — वास्तविक बैकएंड या Razorpay डेटा को नहीं बदलता।
+        {language === 'en'
+          ? 'For QA testing only — does not alter live backend or Razorpay records.'
+          : 'केवल परीक्षण हेतु — वास्तविक बैकएंड या Razorpay डेटा को नहीं बदलता।'}
       </Text>
 
       <View style={styles.grid}>
@@ -53,7 +59,9 @@ export function DevTestingPanel() {
 
       {(devSimState === 'trial' || devSimState === 'active') && (
         <View style={{ marginTop: 12, gap: 6 }}>
-          <Text style={styles.subLabel}>₹1 रिफ़ंड सिमुलेशन स्थिति:</Text>
+          <Text style={styles.subLabel}>
+            {language === 'en' ? '₹1 Refund Simulation Status:' : '₹1 रिफ़ंड सिमुलेशन स्थिति:'}
+          </Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {(['processed', 'initiated', 'failed'] as const).map((rStatus) => {
               const active = devRefundStatus === rStatus;
@@ -77,7 +85,9 @@ export function DevTestingPanel() {
         onPress={resetPaywallSkip}
         style={[COMMON_STYLES.softBtn, { marginTop: 12 }]}
       >
-        <Text style={styles.smallBtnText}>Paywall Skip रीसेट करें</Text>
+        <Text style={styles.smallBtnText}>
+          {language === 'en' ? 'Reset Paywall Skip' : 'Paywall Skip रीसेट करें'}
+        </Text>
       </Pressable>
     </View>
   );

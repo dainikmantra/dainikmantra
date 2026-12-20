@@ -6,6 +6,7 @@ import {
   type DeityThemeKey,
 } from '@dainikmantra/shared';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 import { DeityEmblem } from './DevotionalArt';
 
 interface DeityPortraitProps {
@@ -31,6 +32,7 @@ export function DeityPortrait({
   priority = false,
   showDisclosure = false,
 }: DeityPortraitProps) {
+  const { language } = useTranslation();
   const { darshanImages } = useDevotionalContent();
   const resolvedDeityId = deityId ?? `deity-${theme}`;
   const darshan = selectDailyDeityImage(resolvedDeityId, { collection: darshanImages });
@@ -69,8 +71,8 @@ export function DeityPortrait({
             )}
             <img
               src={resolvedImageUrl}
-              alt={activeImage.altHindi}
-              title={activeImage.titleHindi}
+              alt={language === 'en' ? activeImage.altEnglish : activeImage.altHindi}
+              title={language === 'en' ? activeImage.titleEnglish : activeImage.titleHindi}
               width={activeImage.width}
               height={activeImage.height}
               loading={priority ? 'eager' : 'lazy'}
@@ -97,7 +99,13 @@ export function DeityPortrait({
                   {deityNameHindi}
                 </div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', marginTop: 2 }}>
-                  {errored ? 'चित्र लोड नहीं हो सका' : 'भक्ति चित्र प्रतीक्षारत'}
+                  {errored
+                    ? language === 'en'
+                      ? 'Portrait could not load'
+                      : 'चित्र लोड नहीं हो सका'
+                    : language === 'en'
+                      ? 'Devotional portrait pending'
+                      : 'भक्ति चित्र प्रतीक्षारत'}
                 </div>
               </div>
             )}
@@ -115,7 +123,9 @@ export function DeityPortrait({
             color: 'var(--color-text-muted)',
           }}
         >
-          {activeImage?.disclosureNoteHindi ?? summaryMeta.disclosureNoteHindi}
+          {language === 'en'
+            ? 'AI-generated devotional illustration'
+            : activeImage?.disclosureNoteHindi ?? summaryMeta.disclosureNoteHindi}
         </div>
       )}
     </div>

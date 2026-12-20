@@ -2,8 +2,8 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BRAND } from '@dainikmantra/shared';
 import { BRAND_LOGO_ASSET } from '../lib/mediaAssets';
+import { useTranslation } from '../i18n';
 import { COLORS, RADIUS } from '../lib/theme';
 
 interface BrandHeaderProps {
@@ -11,6 +11,7 @@ interface BrandHeaderProps {
   subtitle?: string;
   showMusicShortcut?: boolean;
   showDeitiesShortcut?: boolean;
+  showSettingsShortcut?: boolean;
 }
 
 export function BrandHeader({
@@ -18,17 +19,19 @@ export function BrandHeader({
   subtitle,
   showMusicShortcut = true,
   showDeitiesShortcut = false,
+  showSettingsShortcut = true,
 }: BrandHeaderProps) {
   const router = useRouter();
+  const { t } = useTranslation();
 
   return (
     <View style={styles.container}>
       <View style={styles.leftRow}>
         <Image source={BRAND_LOGO_ASSET} style={styles.logo} resizeMode="contain" />
         <View style={{ flex: 1 }}>
-          <Text style={styles.brandName}>{title ?? BRAND.name}</Text>
+          <Text style={styles.brandName}>{title ?? t('brandName')}</Text>
           <Text style={styles.tagline} numberOfLines={1}>
-            {subtitle ?? BRAND.tagline}
+            {subtitle ?? t('brandTagline')}
           </Text>
         </View>
       </View>
@@ -37,7 +40,7 @@ export function BrandHeader({
           <Pressable
             onPress={() => router.push('/deities')}
             style={styles.iconBtn}
-            accessibilityLabel="देवी-देवता"
+            accessibilityLabel={t('navDeities')}
           >
             <Ionicons name="sparkles-outline" size={20} color={COLORS.secondary} />
           </Pressable>
@@ -46,9 +49,18 @@ export function BrandHeader({
           <Pressable
             onPress={() => router.push('/music')}
             style={styles.iconBtn}
-            accessibilityLabel="भक्ति संगीत"
+            accessibilityLabel={t('navMusic')}
           >
             <Ionicons name="musical-notes-outline" size={20} color={COLORS.secondary} />
+          </Pressable>
+        )}
+        {showSettingsShortcut && (
+          <Pressable
+            onPress={() => router.push('/settings')}
+            style={styles.iconBtn}
+            accessibilityLabel={t('navSettings')}
+          >
+            <Ionicons name="settings-outline" size={20} color={COLORS.secondary} />
           </Pressable>
         )}
       </View>

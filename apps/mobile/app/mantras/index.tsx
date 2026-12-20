@@ -10,18 +10,26 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  getDeityName,
+  getMantraCategoryTitle,
+  getMantraDeityName,
+  getMantraMeaning,
+  getMantraSourceReference,
+  getMantraTitle,
   MANTRA_CATEGORIES,
   type MantraCategoryKey,
 } from '@dainikmantra/shared';
 import { DeityPortraitView } from '../../src/components/DeityPortraitView';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../../src/context/ContentContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
 const PAGE_SIZE = 8;
 
 export default function MantraLibraryScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const params = useLocalSearchParams<{ category?: string; deity?: string }>();
   const { deities, mantras } = useDevotionalContent();
 
@@ -57,8 +65,8 @@ export default function MantraLibraryScreen() {
   return (
     <LockedFeatureWrapper
       variant="screen"
-      titleHindi="संस्कृत मंत्र संग्रह अनलॉक करें"
-      descriptionHindi="सभी 13 श्रेणियों के प्रमाणित संस्कृत मंत्र, हिंदी उच्चारण व अर्थ देखने हेतु 2-दिन ट्रायल शुरू करें।"
+      titleHindi={t('lockMantrasTitle')}
+      descriptionHindi={t('lockMantrasDesc')}
     >
       <ScrollView
         style={COMMON_STYLES.screen}
@@ -68,7 +76,7 @@ export default function MantraLibraryScreen() {
       <View style={COMMON_STYLES.card}>
         <TextInput
           style={COMMON_STYLES.input}
-          placeholder="मंत्र, देवता, स्रोत या संस्कृत शब्द खोजें..."
+          placeholder={t('mantraSearchPlaceholder')}
           value={query}
           onChangeText={(txt) => {
             setQuery(txt);
@@ -76,7 +84,7 @@ export default function MantraLibraryScreen() {
           }}
         />
 
-        <Text style={styles.filterLabel}>देवता के अनुसार:</Text>
+        <Text style={styles.filterLabel}>{t('mantraFilterByDeity')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
           <Pressable
             onPress={() => {
@@ -86,7 +94,7 @@ export default function MantraLibraryScreen() {
             style={[styles.pill, selectedDeity === 'all' && styles.pillActive]}
           >
             <Text style={[styles.pillText, selectedDeity === 'all' && { color: '#FFFFFF' }]}>
-              सभी देवता
+              {t('mantraAllDeities')}
             </Text>
           </Pressable>
           {deities.map((d) => (
@@ -99,13 +107,13 @@ export default function MantraLibraryScreen() {
               style={[styles.pill, selectedDeity === d.id && styles.pillActive]}
             >
               <Text style={[styles.pillText, selectedDeity === d.id && { color: '#FFFFFF' }]}>
-                {d.nameHindi}
+                {getDeityName(d, language)}
               </Text>
             </Pressable>
           ))}
         </ScrollView>
 
-        <Text style={styles.filterLabel}>श्रेणी के अनुसार:</Text>
+        <Text style={styles.filterLabel}>{t('mantraFilterByCategory')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
           <Pressable
             onPress={() => {
@@ -115,7 +123,7 @@ export default function MantraLibraryScreen() {
             style={[styles.pill, selectedCategory === 'all' && styles.pillActive]}
           >
             <Text style={[styles.pillText, selectedCategory === 'all' && { color: '#FFFFFF' }]}>
-              सभी ({mantras.length})
+              {t('mantraAllCategories')} ({mantras.length})
             </Text>
           </Pressable>
           {MANTRA_CATEGORIES.map((cat) => (
@@ -128,7 +136,7 @@ export default function MantraLibraryScreen() {
               style={[styles.pill, selectedCategory === cat.key && styles.pillActive]}
             >
               <Text style={[styles.pillText, selectedCategory === cat.key && { color: '#FFFFFF' }]}>
-                {cat.shortLabelHindi}
+                {getMantraCategoryTitle(cat, language)}
               </Text>
             </Pressable>
           ))}
@@ -137,7 +145,7 @@ export default function MantraLibraryScreen() {
 
       {pageItems.length === 0 ? (
         <View style={[COMMON_STYLES.card, { alignItems: 'center', padding: 26, gap: 12 }]}>
-          <Text style={COMMON_STYLES.bodyText}>खोज के अनुसार कोई मंत्र नहीं मिला।</Text>
+          <Text style={COMMON_STYLES.bodyText}>{t('mantraEmptyState')}</Text>
           <Pressable
             onPress={() => {
               setQuery('');
@@ -147,7 +155,7 @@ export default function MantraLibraryScreen() {
             }}
             style={COMMON_STYLES.outlineBtn}
           >
-            <Text style={COMMON_STYLES.outlineBtnText}>फ़िल्टर रीसेट करें</Text>
+            <Text style={COMMON_STYLES.outlineBtnText}>{t('jaapReset')}</Text>
           </Pressable>
         </View>
       ) : (
@@ -160,20 +168,20 @@ export default function MantraLibraryScreen() {
                     <DeityPortraitView
                       deityId={m.deityId}
                       theme={m.deityTheme}
-                      deityNameHindi={m.deityHindi}
+                      deityNameHindi={getMantraDeityName(m, language)}
                       height={64}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.cardTitle}>{m.titleHindi}</Text>
+                    <Text style={styles.cardTitle}>{getMantraTitle(m, language)}</Text>
                     <Text style={COMMON_STYLES.mutedText}>
-                      {m.deityHindi} • {m.sourceType}
+                      {getMantraDeityName(m, language)} • {m.sourceType}
                     </Text>
                   </View>
                 </View>
                 <View style={[styles.vBadge, m.verificationStatus === 'VERIFIED' ? styles.vOk : styles.vReview]}>
                   <Text style={styles.vText}>
-                    {m.verificationStatus === 'VERIFIED' ? 'VERIFIED' : 'REVIEW'}
+                    {m.verificationStatus === 'VERIFIED' ? t('verifiedBadge') : t('needsReviewBadge')}
                   </Text>
                 </View>
               </View>
@@ -185,16 +193,16 @@ export default function MantraLibraryScreen() {
               </View>
 
               <Text style={[COMMON_STYLES.bodyText, { marginTop: 10 }]}>
-                <Text style={{ fontWeight: '700' }}>उच्चारण: </Text>
+                <Text style={{ fontWeight: '700' }}>{t('homePronunciationLabel')}: </Text>
                 {m.hindiPronunciation}
               </Text>
               <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-                <Text style={{ fontWeight: '700', color: COLORS.text }}>अर्थ: </Text>
-                {m.hindiMeaning}
+                <Text style={{ fontWeight: '700', color: COLORS.text }}>{t('homeMeaningLabel')}: </Text>
+                {getMantraMeaning(m, language)}
               </Text>
 
               <Text style={[COMMON_STYLES.mutedText, { marginTop: 8, fontSize: 12 }]}>
-                स्रोत: {m.sourceReference}
+                {t('sourceLabel')}: {getMantraSourceReference(m, language)}
               </Text>
 
               <View style={[styles.rowGap, { marginTop: 12 }]}>
@@ -202,14 +210,14 @@ export default function MantraLibraryScreen() {
                   onPress={() => router.push(`/mantras/${m.slug}`)}
                   style={[COMMON_STYLES.outlineBtn, { flex: 1 }]}
                 >
-                  <Text style={COMMON_STYLES.outlineBtnText}>पूरा विवरण</Text>
+                  <Text style={COMMON_STYLES.outlineBtnText}>{t('mantraFullDetailsBtn')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => router.push({ pathname: '/(tabs)/jaap', params: { slug: m.slug } })}
                   style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}
                 >
                   <Ionicons name="sparkles" size={16} color="#FFFFFF" />
-                  <Text style={COMMON_STYLES.primaryBtnText}>Start Jaap</Text>
+                  <Text style={COMMON_STYLES.primaryBtnText}>{t('homeStartJaapBtn')}</Text>
                 </Pressable>
               </View>
             </View>
@@ -222,17 +230,17 @@ export default function MantraLibraryScreen() {
                 disabled={safePage <= 1}
                 style={[COMMON_STYLES.outlineBtn, safePage <= 1 && { opacity: 0.45 }]}
               >
-                <Text style={COMMON_STYLES.outlineBtnText}>पिछला</Text>
+                <Text style={COMMON_STYLES.outlineBtnText}>{t('previous')}</Text>
               </Pressable>
               <Text style={COMMON_STYLES.mutedText}>
-                पृष्ठ {safePage} / {totalPages}
+                {t('pageOf', { page: safePage, total: totalPages })}
               </Text>
               <Pressable
                 onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safePage >= totalPages}
                 style={[COMMON_STYLES.outlineBtn, safePage >= totalPages && { opacity: 0.45 }]}
               >
-                <Text style={COMMON_STYLES.outlineBtnText}>अगला</Text>
+                <Text style={COMMON_STYLES.outlineBtnText}>{t('next')}</Text>
               </Pressable>
             </View>
           )}

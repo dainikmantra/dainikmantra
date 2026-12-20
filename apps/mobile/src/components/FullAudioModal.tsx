@@ -9,9 +9,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { getAudioDeityName, getAudioTitle } from '@dainikmantra/shared';
 import { DeityPortraitView } from './DeityPortraitView';
 import { StateNotice } from './StateNotice';
 import { useMobileState } from '../context/MobileStateContext';
+import { useTranslation } from '../i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../lib/theme';
 
 function formatSecs(seconds: number): string {
@@ -24,6 +26,7 @@ function formatSecs(seconds: number): string {
 const SPEEDS = [0.75, 1, 1.25, 1.5] as const;
 
 export function FullAudioModal() {
+  const { language, t } = useTranslation();
   const {
     activeAudioItem,
     audioStatus,
@@ -75,7 +78,7 @@ export function FullAudioModal() {
           <View style={styles.topRow}>
             <Pressable onPress={closeFullPlayer} style={styles.closeBtn}>
               <Ionicons name="chevron-down" size={24} color={COLORS.secondary} />
-              <Text style={styles.closeText}>बंद करें</Text>
+              <Text style={styles.closeText}>{t('musicCollapsePlayer')}</Text>
             </Pressable>
             <View style={COMMON_STYLES.badge}>
               <Text style={COMMON_STYLES.badgeText}>
@@ -88,15 +91,15 @@ export function FullAudioModal() {
             <DeityPortraitView
               deityId={activeAudioItem.deityId}
               theme={activeAudioItem.deityTheme}
-              deityNameHindi={activeAudioItem.deityNameHindi}
+              deityNameHindi={getAudioDeityName(activeAudioItem, language)}
               width={230}
             />
           </View>
 
           <View style={styles.metaWrap}>
-            <Text style={styles.title}>{activeAudioItem.titleHindi}</Text>
+            <Text style={styles.title}>{getAudioTitle(activeAudioItem, language)}</Text>
             <Text style={styles.subTitle}>
-              {activeAudioItem.deityNameHindi} • {activeAudioItem.sourceInfo}
+              {getAudioDeityName(activeAudioItem, language)} • {activeAudioItem.sourceInfo}
             </Text>
           </View>
 
@@ -157,7 +160,9 @@ export function FullAudioModal() {
           {/* Volume + Speed + Favorite + Download */}
           <View style={COMMON_STYLES.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.controlLabel}>ध्वनि (Volume): {Math.round(musicVolume * 100)}%</Text>
+              <Text style={styles.controlLabel}>
+                {language === 'en' ? 'Volume' : 'ध्वनि'}: {Math.round(musicVolume * 100)}%
+              </Text>
               <View style={styles.rowGap}>
                 <Pressable
                   onPress={() => setMusicVolume(Math.max(0, musicVolume - 0.15))}
@@ -177,7 +182,7 @@ export function FullAudioModal() {
             </View>
 
             <View style={[styles.rowBetween, { marginTop: 14 }]}>
-              <Text style={styles.controlLabel}>गति (Speed)</Text>
+              <Text style={styles.controlLabel}>{t('musicSpeedLabel')}</Text>
               <View style={styles.rowGap}>
                 {SPEEDS.map((sp) => (
                   <Pressable
@@ -212,7 +217,7 @@ export function FullAudioModal() {
                   color={COLORS.secondary}
                 />
                 <Text style={COMMON_STYLES.outlineBtnText}>
-                  {favored ? 'पसंदीदा में सहेजा' : 'पसंदीदा में जोड़ें'}
+                  {favored ? t('mantraRemoveFavorite') : t('mantraAddFavorite')}
                 </Text>
               </Pressable>
 
@@ -222,7 +227,7 @@ export function FullAudioModal() {
                   style={[COMMON_STYLES.primaryBtn, { flex: 1 }]}
                 >
                   <Ionicons name="download-outline" size={18} color="#FFFFFF" />
-                  <Text style={COMMON_STYLES.primaryBtnText}>ऑडियो सहेजें</Text>
+                  <Text style={COMMON_STYLES.primaryBtnText}>{t('musicSaveOfflineBtn')}</Text>
                 </Pressable>
               )}
             </View>

@@ -21,6 +21,7 @@ export interface IstDateContext {
   formattedDateHindi: string;
   formattedDateEnglish: string;
   greetingHindi: string;
+  greetingEnglish: string;
 }
 
 /**
@@ -68,12 +69,16 @@ export function getIstDateContext(now: Date = new Date()): IstDateContext {
   const hour = Number.parseInt(hourStr, 10);
 
   let greetingHindi = 'नमस्ते, शुभ प्रभात';
+  let greetingEnglish = 'Namaste, Good Morning';
   if (hour >= 12 && hour < 17) {
     greetingHindi = 'नमस्ते, शुभ दोपहर';
+    greetingEnglish = 'Namaste, Good Afternoon';
   } else if (hour >= 17 && hour < 21) {
     greetingHindi = 'नमस्ते, शुभ संध्या';
+    greetingEnglish = 'Namaste, Good Evening';
   } else if (hour >= 21 || hour < 4) {
     greetingHindi = 'नमस्ते, शुभ रात्रि';
+    greetingEnglish = 'Namaste, Good Night';
   }
 
   return {
@@ -85,5 +90,6 @@ export function getIstDateContext(now: Date = new Date()): IstDateContext {
     formattedDateHindi,
     formattedDateEnglish,
     greetingHindi,
+    greetingEnglish,
   };
 }

@@ -14,8 +14,22 @@ import {
 } from 'lucide-react';
 import {
   getActiveFestivalForIstDate,
+  getAudioDeityName,
+  getAudioTitle,
+  getDeityName,
+  getDeityShortDescription,
+  getFestivalName,
   getIstDateContext,
+  getMantraCategoryTitle,
+  getMantraMeaning,
+  getMantraSourceReference,
+  getMantraTitle,
   getRashiByKey,
+  getRashiName,
+  getRashiOverview,
+  getRelationContext,
+  getRelationTraditionLabel,
+  getWeekdayName,
   HOME_MANTRA_CATEGORY_KEYS,
   MANTRA_CATEGORIES,
   RASHIFAL_LIST,
@@ -28,8 +42,10 @@ import { DeityPortrait } from '../components/DeityPortrait';
 import { HeroDevotionalVisual } from '../components/DevotionalArt';
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 
 export function HomePage() {
+  const { language, t } = useTranslation();
   const {
     mantras,
     darshanImages,
@@ -107,16 +123,17 @@ export function HomePage() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <span className="badge">
                   <CalendarDays size={15} />
-                  {ist.weekdayHindi} • {ist.formattedDateHindi} (IST)
+                  {language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi} •{' '}
+                  {language === 'en' ? ist.formattedDateEnglish : ist.formattedDateHindi} (IST)
                 </span>
-                <span className="badge badge-soft font-hindi">{ist.greetingHindi}</span>
+                <span className="badge badge-soft font-hindi">
+                  {language === 'en' ? ist.greetingEnglish : ist.greetingHindi}
+                </span>
               </div>
 
-              <h1 className="hero-title">हर दिन की शुरुआत, मंत्रों और भक्ति के साथ।</h1>
+              <h1 className="hero-title">{t('homeHeroTitle')}</h1>
 
-              <p className="hero-subtitle font-hindi">
-                अपनी दैनिक पूजा करें, पवित्र संस्कृत मंत्रों का जाप करें और आध्यात्मिक शांति का अनुभव करें।
-              </p>
+              <p className="hero-subtitle font-hindi">{t('homeHeroSubtitle')}</p>
 
               <div className="hero-actions">
                 <Link
@@ -124,11 +141,11 @@ export function HomePage() {
                   className="btn btn-primary"
                 >
                   <Flame size={19} />
-                  आज की पूजा देखें
+                  {t('homeHeroPoojaBtn')}
                 </Link>
                 <Link to={`/jaap/${todayMantra.slug}`} className="btn btn-outline">
                   <Sparkles size={19} />
-                  मंत्र जाप शुरू करें
+                  {t('homeHeroJaapBtn')}
                 </Link>
               </div>
             </div>
@@ -144,7 +161,7 @@ export function HomePage() {
                   fontWeight: 600,
                 }}
               >
-                हर दिन, हर मंत्र, हर आस्था।
+                {language === 'en' ? t('brandTaglineEnglish') : t('brandTagline')}
               </p>
             </div>
           </div>
@@ -153,22 +170,26 @@ export function HomePage() {
 
       <hr className="divider-sacred" />
 
-      {/* SECTION 2A: TODAY'S FEATURED DARSHAN ("आज के दर्शन") */}
+      {/* SECTION 2A: TODAY'S FEATURED DARSHAN */}
       {primaryTodayDeity && (
         <section className="page-section-tight" style={{ paddingTop: 40, paddingBottom: 12 }}>
           <div className="container">
             <div className="section-header" style={{ marginBottom: 18 }}>
               <div>
                 <span className="badge">
-                  <Sparkles size={14} /> आज के दर्शन • {ist.weekdayHindi}, {ist.formattedDateHindi} (IST)
+                  <Sparkles size={14} /> {t('homeDailyDarshanBadge')} •{' '}
+                  {language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi},{' '}
+                  {language === 'en' ? ist.formattedDateEnglish : ist.formattedDateHindi} (IST)
                 </span>
                 <h2 className="section-title" style={{ marginTop: 10 }}>
-                  आज के दर्शन
+                  {t('homeDailyDarshanTitle')}
                 </h2>
                 <p className="section-subtitle">
                   {activeFestival
-                    ? `विशेष पर्व दर्शन (${activeFestival.nameHindi}) • भारतीय मानक समय (IST) अनुसार दैनिक दर्शन`
-                    : 'भारतीय मानक समय (IST) के अनुसार आज का दैनिक भक्ति दर्शन'}
+                    ? t('homeFestivalDarshanSubtitle', {
+                        festival: getFestivalName(activeFestival, language),
+                      })
+                    : t('homeDailyDarshanSubtitle')}
                 </p>
               </div>
             </div>
@@ -187,7 +208,7 @@ export function HomePage() {
               <DeityPortrait
                 deityId={primaryTodayDeity.id}
                 theme={primaryTodayDeity.theme}
-                deityNameHindi={primaryTodayDeity.nameHindi}
+                deityNameHindi={getDeityName(primaryTodayDeity, language)}
                 variant="feature"
                 priority
                 showDisclosure
@@ -195,9 +216,15 @@ export function HomePage() {
 
               <div style={{ flex: '1 1 300px' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                  <span className="badge">{ist.weekdayHindi} • {ist.isoDateIst}</span>
+                  <span className="badge">
+                    {language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi} • {ist.isoDateIst}
+                  </span>
                   {todayDarshan?.image && (
-                    <span className="badge badge-soft">{todayDarshan.image.titleHindi}</span>
+                    <span className="badge badge-soft">
+                      {language === 'en'
+                        ? todayDarshan.image.titleEnglish
+                        : todayDarshan.image.titleHindi}
+                    </span>
                   )}
                 </div>
 
@@ -209,15 +236,16 @@ export function HomePage() {
                     color: 'var(--color-secondary)',
                   }}
                 >
-                  {primaryTodayDeity.nameHindi} ({primaryTodayDeity.nameEnglish})
+                  {getDeityName(primaryTodayDeity, language)} (
+                  {language === 'en' ? primaryTodayDeity.nameHindi : primaryTodayDeity.nameEnglish})
                 </h3>
 
                 <p className="font-hindi" style={{ margin: '0 0 12px', fontSize: '1.04rem', color: 'var(--color-text)' }}>
-                  {primaryTodayDeity.shortDescriptionHindi}
+                  {getDeityShortDescription(primaryTodayDeity, language)}
                 </p>
 
                 <p className="font-hindi" style={{ margin: '0 0 20px', fontSize: '0.95rem', color: 'var(--color-text-muted)' }}>
-                  प्रातः शांत मन से प्रभु का स्मरण करें, दिन की मंगलकामना करें और अपनी परंपरा के अनुसार सरल पूजा या मंत्र जप करें।
+                  {t('homeDarshanReflection')}
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -226,14 +254,14 @@ export function HomePage() {
                     className="btn btn-primary"
                   >
                     <Flame size={18} />
-                    View Pooja (पूजा देखें)
+                    {t('homeViewPoojaBtn')}
                   </Link>
                   <Link
                     to={`/mantras/${todayMantra.slug}`}
                     className="btn btn-outline"
                   >
                     <BookOpen size={18} />
-                    Read Mantra (मंत्र पढ़ें)
+                    {t('homeReadMantraBtn')}
                   </Link>
                 </div>
               </div>
@@ -247,20 +275,24 @@ export function HomePage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <span className="badge">आज की पूजा • {ist.weekdayHindi} ({ist.weekdayEnglish}) • IST</span>
+              <span className="badge">
+                {t('homeTodayWorshipBadge')} • {language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi} • IST
+              </span>
               <h2 className="section-title" style={{ marginTop: 10 }}>
-                आज आप किसकी पूजा करना चाहते हैं?
+                {t('homeTodayWorshipTitle')}
               </h2>
               <p className="section-subtitle">
-                पारंपरिक रूप से {ist.weekdayHindi} से संबद्ध प्रमुख देव विकल्प — अपनी आस्था व कुल परंपरा अनुसार चुनें
+                {t('homeTodayWorshipSubtitle', {
+                  weekday: language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi,
+                })}
               </p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <Link to={`/pooja/${ist.weekdayKey}`} className="btn btn-outline btn-sm">
-                सभी देखें <ArrowRight size={16} />
+                {t('viewAll')} <ArrowRight size={16} />
               </Link>
               <Link to="/deities" className="btn btn-soft btn-sm">
-                सभी देवी-देवता
+                {t('allDeities')}
               </Link>
             </div>
           </div>
@@ -279,30 +311,36 @@ export function HomePage() {
                 }}
               >
                 <div style={{ maxWidth: 210, width: '100%', marginInline: 'auto' }}>
-                  <DeityPortrait deityId={deity.id} theme={deity.theme} deityNameHindi={deity.nameHindi} variant="card" />
+                  <DeityPortrait
+                    deityId={deity.id}
+                    theme={deity.theme}
+                    deityNameHindi={getDeityName(deity, language)}
+                    variant="card"
+                  />
                 </div>
                 <div>
                   <span className="badge badge-soft" style={{ fontSize: '0.73rem', marginBottom: 6 }}>
-                    {ist.weekdayHindi} • {relation.associationLabelHindi}
+                    {language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi} •{' '}
+                    {getRelationTraditionLabel(relation, language)}
                   </span>
                   <h3 style={{ margin: 0, fontSize: '1.22rem', color: 'var(--color-secondary)' }}>
-                    {deity.nameHindi}
+                    {getDeityName(deity, language)}
                   </h3>
                   <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                    {deity.nameEnglish}
+                    {language === 'en' ? deity.nameHindi : deity.nameEnglish}
                   </div>
                 </div>
 
                 <p className="font-hindi" style={{ margin: 0, fontSize: '0.94rem', color: 'var(--color-text)' }}>
-                  {relation.shortContextHindi}
+                  {getRelationContext(relation, language)}
                 </p>
 
                 <div style={{ marginTop: 'auto', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <Link to={`/pooja/${ist.weekdayKey}/${deity.slug}`} className="btn btn-primary btn-sm">
-                    <Flame size={15} /> View Pooja
+                    <Flame size={15} /> {t('homeViewPoojaBtn')}
                   </Link>
                   <Link to={`/mantras?deity=${deity.id}`} className="btn btn-outline btn-sm">
-                    <BookOpen size={15} /> View Mantras
+                    <BookOpen size={15} /> {t('homeViewMantrasBtn')}
                   </Link>
                 </div>
               </article>
@@ -312,10 +350,10 @@ export function HomePage() {
           {hasSavedProgress && (
             <div className="notice-box" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <span className="font-hindi">
-                आपका पिछला जप सत्र प्रगति पर है: <strong>{activeJaap.count} / {activeJaap.target}</strong>
+                {t('homeSavedJaapProgress', { count: activeJaap.count, target: activeJaap.target })}
               </span>
               <Link to="/jaap" className="btn btn-secondary btn-sm">
-                जाप जारी रखें <ArrowRight size={15} />
+                {t('homeContinueJaap')} <ArrowRight size={15} />
               </Link>
             </div>
           )}
@@ -329,18 +367,20 @@ export function HomePage() {
             <div>
               {todayMantra.verificationStatus === 'VERIFIED' ? (
                 <span className="badge badge-verified">
-                  <CheckCircle size={14} /> आज का प्रमुख संस्कृत मंत्र • VERIFIED
+                  <CheckCircle size={14} /> {t('homeTodayMantraBadge')} • {t('verifiedBadge')}
                 </span>
               ) : (
                 <span className="badge badge-soft">
-                  <AlertCircle size={14} /> आज का प्रमुख संस्कृत मंत्र • {todayMantra.verificationNoteHindi}
+                  <AlertCircle size={14} /> {t('homeTodayMantraBadge')} • {t('needsReviewBadge')}
                 </span>
               )}
               <h2 className="section-title" style={{ marginTop: 10 }}>
-                {todayMantra.titleHindi} ({todayMantra.titleEnglish})
+                {getMantraTitle(todayMantra, language)} (
+                {language === 'en' ? todayMantra.titleHindi : todayMantra.titleEnglish})
               </h2>
               <p className="section-subtitle">
-                {todayMantra.deityHindi} • स्रोत: {todayMantra.sourceReference}
+                {language === 'en' ? todayMantra.deityEnglish : todayMantra.deityHindi} •{' '}
+                {t('sourceLabel')}: {getMantraSourceReference(todayMantra, language)}
               </p>
             </div>
           </div>
@@ -355,7 +395,7 @@ export function HomePage() {
             <div className="grid-2" style={{ marginBottom: 24 }}>
               <div style={{ padding: 16, borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
                 <div style={{ fontWeight: 700, color: 'var(--color-secondary)', marginBottom: 6 }}>
-                  हिंदी उच्चारण (Hindi Pronunciation)
+                  {t('homePronunciationLabel')}
                 </div>
                 <p className="font-hindi" style={{ margin: 0, color: 'var(--color-text)', fontSize: '1.03rem' }}>
                   {todayMantra.hindiPronunciation}
@@ -363,10 +403,10 @@ export function HomePage() {
               </div>
               <div style={{ padding: 16, borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)' }}>
                 <div style={{ fontWeight: 700, color: 'var(--color-secondary)', marginBottom: 6 }}>
-                  सरल हिंदी अर्थ (Hindi Meaning)
+                  {t('homeMeaningLabel')}
                 </div>
                 <p className="font-hindi" style={{ margin: 0, color: 'var(--color-text)', fontSize: '1.03rem' }}>
-                  {todayMantra.hindiMeaning}
+                  {getMantraMeaning(todayMantra, language)}
                 </p>
               </div>
             </div>
@@ -374,14 +414,14 @@ export function HomePage() {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
               <Link to={`/jaap/${todayMantra.slug}`} className="btn btn-primary">
                 <Sparkles size={18} />
-                Start Jaap (जाप शुरू करें)
+                {t('homeStartJaapBtn')}
               </Link>
               <Link to={`/mantras/${todayMantra.slug}`} className="btn btn-outline">
-                शब्दार्थ व विवरण पढ़ें
+                {t('mantraFullDetailsBtn')}
               </Link>
               <Link to="/mantras" className="btn btn-soft">
                 <BookOpen size={18} />
-                View All Mantras
+                {t('homeAllMantrasBtn')}
               </Link>
             </div>
           </div>
@@ -393,13 +433,15 @@ export function HomePage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <h2 className="section-title">वार के अनुसार दैनिक पूजा (सोमवार से रविवार)</h2>
+              <h2 className="section-title">{t('poojaHeaderTitle')}</h2>
               <p className="section-subtitle">
-                प्रत्येक वार के लिए एक से अधिक पारंपरिक देवता विकल्प उपलब्ध हैं—अपनी श्रद्धा के अनुसार चुनें
+                {t('homeTodayWorshipSubtitle', {
+                  weekday: language === 'en' ? ist.weekdayEnglish : ist.weekdayHindi,
+                })}
               </p>
             </div>
             <Link to="/pooja" className="btn btn-soft btn-sm">
-              सभी वार देखें <ArrowRight size={16} />
+              {t('viewAll')} <ArrowRight size={16} />
             </Link>
           </div>
 
@@ -424,25 +466,30 @@ export function HomePage() {
                   }}
                 >
                   <span className={`badge ${isToday ? '' : 'badge-soft'}`} style={{ fontSize: '0.78rem' }}>
-                    {day.weekdayHindi}
+                    {getWeekdayName(day, language)}
                   </span>
                   {leadDeity && (
                     <div style={{ width: 92 }}>
-                      <DeityPortrait deityId={leadDeity.id} theme={leadDeity.theme} deityNameHindi={leadDeity.nameHindi} variant="card" />
+                      <DeityPortrait
+                        deityId={leadDeity.id}
+                        theme={leadDeity.theme}
+                        deityNameHindi={getDeityName(leadDeity, language)}
+                        variant="card"
+                      />
                     </div>
                   )}
                   <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-secondary)', lineHeight: 1.4 }}>
-                    {options.map((o) => o.deity.nameHindi).join(', ')}
+                    {options.map((o) => getDeityName(o.deity, language)).join(', ')}
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>
-                    {options.length} देव विकल्प
+                    {options.length} {language === 'en' ? 'deity options' : 'देव विकल्प'}
                   </div>
                   <Link
                     to={`/pooja/${day.key}`}
                     className="btn btn-outline btn-sm"
                     style={{ width: '100%', marginTop: 'auto', fontSize: '0.82rem' }}
                   >
-                    पूजा देखें
+                    {t('homeViewPoojaBtn')}
                   </Link>
                 </div>
               );
@@ -456,13 +503,11 @@ export function HomePage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <h2 className="section-title">पवित्र संस्कृत मंत्र संग्रह</h2>
-              <p className="section-subtitle">
-                वेद, उपनिषद एवं पुराण आधारित 13 प्रामाणिक मंत्र श्रेणियाँ
-              </p>
+              <h2 className="section-title">{t('mantrasHeaderTitle')}</h2>
+              <p className="section-subtitle">{t('homeMantraCategoriesTitle')}</p>
             </div>
             <Link to="/mantras" className="btn btn-outline btn-sm">
-              मंत्र पुस्तकालय खोलें <ArrowRight size={16} />
+              {t('homeAllMantrasBtn')} <ArrowRight size={16} />
             </Link>
           </div>
 
@@ -479,13 +524,17 @@ export function HomePage() {
                   gap: 14,
                 }}
               >
-                <DeityPortrait theme={cat.deityTheme} deityNameHindi={cat.titleHindi} variant="thumb" />
+                <DeityPortrait
+                  theme={cat.deityTheme}
+                  deityNameHindi={getMantraCategoryTitle(cat, language)}
+                  variant="thumb"
+                />
                 <div>
                   <div style={{ fontWeight: 700, color: 'var(--color-secondary)', fontSize: '1.02rem' }}>
-                    {cat.titleHindi}
+                    {getMantraCategoryTitle(cat, language)}
                   </div>
                   <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
-                    {cat.titleEnglish}
+                    {language === 'en' ? cat.titleHindi : cat.titleEnglish}
                   </div>
                 </div>
               </Link>
@@ -505,27 +554,27 @@ export function HomePage() {
                     {activeJaap.count}
                   </div>
                   <div style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-                    / 108 माला चक्र
+                    / 108
                   </div>
                 </div>
               </CircularProgress>
             </div>
 
             <div>
-              <span className="badge">इंटरैक्टिव मंत्र जप काउंटर</span>
+              <span className="badge">{t('homeJaapCardTitle')}</span>
               <h2 className="section-title" style={{ marginTop: 12 }}>
-                एकाग्रता के साथ 108 मंत्र जप साधना
+                {t('jaapHeaderTitle')}
               </h2>
               <p className="font-hindi" style={{ color: 'var(--color-text-muted)', margin: '10px 0 20px' }}>
-                11, 21, 51, 108 या अपनी इच्छित संख्या चुनें। बड़े स्पर्श बटन, अनडू (Undo) और सुरक्षित प्रगति के साथ शांत जप अनुभव।
+                {t('homeJaapDefaultHint')}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                 <Link to="/jaap" className="btn btn-primary">
                   <Sparkles size={18} />
-                  Start Jaap (काउंटर खोलें)
+                  {t('homeOpenCounterBtn')}
                 </Link>
                 <Link to="/mantras" className="btn btn-soft">
-                  मंत्र चुनें
+                  {t('homeAllMantrasBtn')}
                 </Link>
               </div>
             </div>
@@ -538,27 +587,26 @@ export function HomePage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <h2 className="section-title">दैनिक राशिफल (12 राशियाँ)</h2>
-              <p className="section-subtitle">
-                अपनी राशि चुनें और आज की पारंपरिक दैनिक मार्गदर्शिका पढ़ें (डेमो सामग्री)
-              </p>
+              <h2 className="section-title">{t('rashifalHeaderTitle')}</h2>
+              <p className="section-subtitle">{t('homeRashifalTapHint')}</p>
             </div>
             <Link to="/rashifal" className="btn btn-outline btn-sm">
-              विस्तृत राशिफल देखें <ArrowRight size={16} />
+              {t('viewAll')} <ArrowRight size={16} />
             </Link>
           </div>
 
           <div className="card" style={{ marginBottom: 18, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 14 }}>
             <div style={{ flex: '1 1 280px' }}>
               <span className="badge" style={{ marginBottom: 6 }}>
-                मेरी चयनित राशि: {myRashi.symbol} {myRashi.nameHindi} ({myRashi.nameEnglish})
+                {myRashi.symbol} {getRashiName(myRashi, language)} (
+                {language === 'en' ? myRashi.nameHindi : myRashi.nameEnglish})
               </span>
               <p className="font-hindi" style={{ margin: '6px 0 0', fontSize: '0.96rem' }}>
-                {myRashi.overviewHindi}
+                {getRashiOverview(myRashi, language)}
               </p>
             </div>
             <Link to={`/rashifal/${myRashi.key}`} className="btn btn-primary btn-sm">
-              पूरा राशिफल पढ़ें <ArrowRight size={15} />
+              {t('viewAll')} <ArrowRight size={15} />
             </Link>
           </div>
 
@@ -596,10 +644,10 @@ export function HomePage() {
                   {rashi.symbol}
                 </span>
                 <div style={{ fontWeight: 700, color: 'var(--color-secondary)', fontSize: '0.96rem' }}>
-                  {rashi.nameHindi}
+                  {getRashiName(rashi, language)}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                  {rashi.nameEnglish}
+                  {language === 'en' ? rashi.nameHindi : rashi.nameEnglish}
                 </div>
               </Link>
             ))}
@@ -612,13 +660,11 @@ export function HomePage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <h2 className="section-title">भक्ति एवं ध्यान संगीत</h2>
-              <p className="section-subtitle">
-                बांसुरी, ध्यान नाद एवं मंदिर परिवेश — सत्यापित कॉपीराइट-मुक्त ऑडियो प्रणाली
-              </p>
+              <h2 className="section-title">{t('homeAudioCardTitle')}</h2>
+              <p className="section-subtitle">{t('musicHeaderTitle')}</p>
             </div>
             <Link to="/music" className="btn btn-outline btn-sm">
-              सभी ट्रैक देखें <ArrowRight size={16} />
+              {t('allTracks')} <ArrowRight size={16} />
             </Link>
           </div>
 
@@ -640,14 +686,14 @@ export function HomePage() {
               </div>
               <div>
                 <div style={{ fontWeight: 700, color: 'var(--color-secondary)' }}>
-                  {activeAudioItem?.titleHindi ?? 'भक्ति संगीत'}
+                  {activeAudioItem ? getAudioTitle(activeAudioItem, language) : t('navMusic')}
                 </div>
                 <div style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
                   {activeAudioItem
-                    ? `${activeAudioItem.deityNameHindi} • ${activeAudioItem.durationLabel} • ${
-                        audioStatus === 'playing' ? 'चल रहा है (Playing)' : 'मूल ध्यान ऑडियो उपलब्ध'
+                    ? `${getAudioDeityName(activeAudioItem, language)} • ${activeAudioItem.durationLabel} • ${
+                        audioStatus === 'playing' ? t('musicStatusPlaying') : t('musicStatusIdle')
                       }`
-                    : 'ऑडियो जल्द उपलब्ध होगा।'}
+                    : t('musicAudioUnavailableNotice')}
                 </div>
                 {audioError && (
                   <div style={{ fontSize: '0.82rem', color: 'var(--color-secondary)', marginTop: 4 }}>
@@ -663,21 +709,21 @@ export function HomePage() {
                 className="btn btn-primary btn-sm"
                 onClick={toggleMusicPlay}
                 disabled={!activeAudioItem}
-                aria-label={audioStatus === 'playing' ? 'Pause music' : 'Play music'}
+                aria-label={audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
               >
                 {audioStatus === 'playing' ? <Pause size={18} /> : <Play size={18} />}
-                {audioStatus === 'playing' ? 'रोकें (Pause)' : 'चलाएँ (Play)'}
+                {audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
               </button>
               <button type="button" className="btn btn-soft btn-sm" onClick={() => playNextTrack()}>
-                अगला ट्रैक
+                {t('next')}
               </button>
               {activeAudioItem && (
                 <button type="button" className="btn btn-soft btn-sm" onClick={openFullPlayer}>
-                  Full Player
+                  {t('homeFullPlayerBtn')}
                 </button>
               )}
               <Link to="/music" className="btn btn-outline btn-sm">
-                भक्ति संगीत खोलें
+                {t('navMusic')}
               </Link>
             </div>
           </div>

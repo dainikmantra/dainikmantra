@@ -41,8 +41,16 @@ const {
   setImageActiveState,
   setImageApprovalStatus,
   SPECIAL_OCCASION_SCHEDULES,
+  SUPPORTED_LANGUAGES,
+  translate,
+  translations,
   VERIFIED_MANTRAS,
   WEEKDAYS,
+  formatSubscriptionStatus,
+  getDeityName,
+  getMantraMeaning,
+  getPoojaTitle,
+  getRashiName,
 } = require('../.test-dist/index.js');
 
 test('IST date context resolves midnight transition accurately in Asia/Kolkata', () => {
@@ -369,4 +377,40 @@ test('Subscription entitlement helper enforces trial/active windows and locks un
     assert.ok(formatSubscriptionStatusHindi(lockedStatus).length > 3);
   }
   assert.equal(hasActiveSubscriptionAccess(null, nowMs), false);
+});
+
+test('Bilingual i18n dictionary maintains Hindi/English key parity and interpolates cleanly', () => {
+  assert.deepEqual(
+    SUPPORTED_LANGUAGES.map((l) => l.code),
+    ['hi', 'en']
+  );
+
+  const hiKeys = Object.keys(translations.hi).sort();
+  const enKeys = Object.keys(translations.en).sort();
+  assert.deepEqual(enKeys, hiKeys);
+
+  for (const key of hiKeys) {
+    assert.ok(translations.hi[key].trim().length > 0, `Empty Hindi string for key: ${key}`);
+    assert.ok(translations.en[key].trim().length > 0, `Empty English string for key: ${key}`);
+  }
+
+  assert.equal(
+    translate('en', 'jaapCompletionMessage', { target: 108 }),
+    'Well done! You completed 108 mantra repetitions. Om Shanti.'
+  );
+  assert.equal(
+    translate('hi', 'jaapCompletionMessage', { target: 108 }),
+    'साधुवाद! आपके 108 मंत्र जप पूर्ण हुए। ॐ शांतिः।'
+  );
+  assert.equal(
+    translate('en', 'homeJaapResumeHint', { count: 21, target: 108 }),
+    'Continue previous session (21/108)'
+  );
+  assert.equal(getDeityName(DEITIES[0], 'en'), DEITIES[0].nameEnglish);
+  assert.equal(getDeityName(DEITIES[0], 'hi'), DEITIES[0].nameHindi);
+  assert.ok(getPoojaTitle(POOJA_GUIDES[0], 'en').length > 5);
+  assert.ok(getMantraMeaning(VERIFIED_MANTRAS[0], 'en').length > 10);
+  assert.equal(getRashiName(RASHIFAL_LIST[0], 'en'), RASHIFAL_LIST[0].nameEnglish);
+  assert.equal(formatSubscriptionStatus('trial', 'en'), '2-Day Free Trial Active');
+  assert.equal(formatSubscriptionStatus('active', 'hi'), 'सक्रिय प्रीमियम');
 });

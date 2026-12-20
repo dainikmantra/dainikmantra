@@ -11,12 +11,22 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { RASHIFAL_LIST, formatSubscriptionStatusHindi } from '@dainikmantra/shared';
+import {
+  RASHIFAL_LIST,
+  SUPPORTED_LANGUAGES,
+  formatSubscriptionStatus,
+  getAudioDeityName,
+  getAudioTitle,
+  getMantraDeityName,
+  getMantraTitle,
+  getRashiName,
+} from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
 import { DevTestingPanel } from '../../src/components/dev/DevTestingPanel';
 import { StateNotice } from '../../src/components/StateNotice';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
+import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { requestNotificationPermission } from '../../src/services/notificationService';
 import { maskIndianPhone } from '../../src/services/phoneAuthService';
@@ -25,6 +35,7 @@ const TIME_OPTIONS = ['05:30', '06:30', '07:30', '19:00'] as const;
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { language, setLanguage, t } = useTranslation();
   const { getMantraBySlug, getAudioById } = useDevotionalContent();
 
   const {
@@ -48,14 +59,12 @@ export default function ProfileScreen() {
   } = useMobileState();
 
   const [nameInput, setNameInput] = useState(user?.fullName ?? '');
-  const [langInput, setLangInput] = useState<'hi' | 'en'>(user?.preferredLanguage ?? 'hi');
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
       setNameInput(user.fullName);
-      setLangInput(user.preferredLanguage);
     }
   }, [user]);
 
@@ -70,10 +79,10 @@ export default function ProfileScreen() {
   const handleSavePrefs = () => {
     updatePreferences({
       fullName: nameInput,
-      preferredLanguage: langInput,
+      preferredLanguage: language,
       selectedRashi,
     });
-    setSaveMessage('आपकी प्रोफ़ाइल और प्राथमिकताएँ सहेज ली गई हैं।');
+    setSaveMessage(t('profileSavedPrefsNotice'));
     setTimeout(() => setSaveMessage(null), 2500);
   };
 
@@ -84,9 +93,7 @@ export default function ProfileScreen() {
     if (nextVal) {
       const granted = await requestNotificationPermission();
       if (!granted) {
-        setReminderMessage(
-          'सूचना अनुमति अस्वीकृत है — बिना आपकी अनुमति के कोई सूचना नहीं भेजी जाएगी।'
-        );
+        setReminderMessage(t('profilePermissionDenied'));
         return;
       }
     }
@@ -96,7 +103,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={COMMON_STYLES.screen} edges={['top']}>
-      <BrandHeader title="साधक प्रोफ़ाइल" showMusicShortcut />
+      <BrandHeader title={t('profileHeaderTitle')} showMusicShortcut />
       <ScrollView
         contentContainerStyle={COMMON_STYLES.contentContainer}
         keyboardShouldPersistTaps="handled"
@@ -106,7 +113,7 @@ export default function ProfileScreen() {
         {/* Auth Account Card (Phone OTP only) */}
         <View style={COMMON_STYLES.cardHighlight}>
           {authLoading ? (
-            <Text style={COMMON_STYLES.mutedText}>सत्र स्थिति जांची जा रही है...</Text>
+            <Text style={COMMON_STYLES.mutedText}>{t('profileCheckingSession')}</Text>
           ) : user ? (
             <View style={{ gap: 10 }}>
               <View style={styles.rowBetween}>
@@ -115,46 +122,98 @@ export default function ProfileScreen() {
                   <Text style={COMMON_STYLES.mutedText}>
                     {user.phoneNumber
                       ? maskIndianPhone(user.phoneNumber)
-                      : user.email || 'मोबाइल सत्यापित साधक'}
+                      : user.email || t('profileVerifiedPhoneMember')}
                   </Text>
                 </View>
                 <Pressable onPress={() => void logoutSession()} style={COMMON_STYLES.outlineBtn}>
                   <Ionicons name="log-out-outline" size={18} color={COLORS.secondary} />
-                  <Text style={COMMON_STYLES.outlineBtnText}>Logout</Text>
+                  <Text style={COMMON_STYLES.outlineBtnText}>{t('profileLogoutBtn')}</Text>
                 </Pressable>
               </View>
 
               {pendingSyncCount > 0 && (
                 <Pressable onPress={() => void syncPendingNow()} style={COMMON_STYLES.softBtn}>
                   <Ionicons name="cloud-upload-outline" size={17} color={COLORS.secondary} />
-                  <Text style={styles.btnLabel}>ऑफ़लाइन जप अभी सिंक करें ({pendingSyncCount})</Text>
+                  <Text style={styles.btnLabel}>
+                    {t('profileSyncOfflineJaap', { count: pendingSyncCount })}
+                  </Text>
                 </Pressable>
               )}
             </View>
           ) : (
             <View style={{ gap: 10 }}>
-              <Text style={COMMON_STYLES.sectionTitle}>अतिथि मोड (Guest Mode)</Text>
-              <Text style={COMMON_STYLES.mutedText}>
-                अपने +91 मोबाइल नंबर व OTP से लॉगिन करके सदस्यता, जप इतिहास और पसंदीदा मंत्र सुरक्षित रखें।
-              </Text>
+              <Text style={COMMON_STYLES.sectionTitle}>{t('profileGuestTitle')}</Text>
+              <Text style={COMMON_STYLES.mutedText}>{t('profileGuestAndroidDesc')}</Text>
               <Pressable onPress={() => router.push('/auth')} style={COMMON_STYLES.primaryBtn}>
                 <Ionicons name="call-outline" size={18} color="#FFFFFF" />
-                <Text style={COMMON_STYLES.primaryBtnText}>मोबाइल OTP से लॉगिन करें</Text>
+                <Text style={COMMON_STYLES.primaryBtnText}>{t('profileLoginBtn')}</Text>
               </Pressable>
             </View>
           )}
+        </View>
+
+        {/* Settings Menu Card */}
+        <View style={COMMON_STYLES.card}>
+          <View style={styles.rowBetween}>
+            <Text style={COMMON_STYLES.sectionTitle}>{t('settingsTitle')}</Text>
+            <Pressable onPress={() => router.push('/settings')}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.primary }}>
+                {t('viewAll')}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={{ marginTop: 10, gap: 8 }}>
+            <Pressable onPress={() => router.push('/settings')} style={styles.listRow}>
+              <Ionicons name="language-outline" size={19} color={COLORS.secondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.btnLabel}>{t('settingsMenuLanguage')}</Text>
+                <Text style={COMMON_STYLES.mutedText}>{t('settingsMenuLanguageHint')}</Text>
+              </View>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: COLORS.primary }}>
+                {language === 'hi' ? t('hindiNativeName') : t('englishNativeName')}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push('/settings')} style={styles.listRow}>
+              <Ionicons name="notifications-outline" size={19} color={COLORS.secondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.btnLabel}>{t('settingsMenuNotifications')}</Text>
+                <Text style={COMMON_STYLES.mutedText}>{t('settingsMenuNotificationsHint')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push('/settings')} style={styles.listRow}>
+              <Ionicons name="person-outline" size={19} color={COLORS.secondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.btnLabel}>{t('settingsMenuAccount')}</Text>
+                <Text style={COMMON_STYLES.mutedText}>{t('settingsMenuAccountHint')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push('/settings')} style={styles.listRow}>
+              <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.secondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.btnLabel}>{t('settingsMenuPrivacy')}</Text>
+                <Text style={COMMON_STYLES.mutedText}>{t('settingsMenuPrivacyHint')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
+            </Pressable>
+          </View>
         </View>
 
         {/* Subscription Status & Management Card */}
         <View style={COMMON_STYLES.card}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={COMMON_STYLES.sectionTitle}>मेरी सदस्यता (Subscription)</Text>
+              <Text style={COMMON_STYLES.sectionTitle}>{t('profileSubscriptionTitle')}</Text>
               <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-                स्थिति:{' '}
+                {t('profileStatusPrefix')}{' '}
                 {subscription
-                  ? formatSubscriptionStatusHindi(subscription.subscriptionStatus)
-                  : 'निःशुल्क पूर्वावलोकन'}
+                  ? formatSubscriptionStatus(subscription.subscriptionStatus, language)
+                  : t('profileFreePreview')}
                 {subscription?.isSimulated ? ' (Dev Sim)' : ''}
               </Text>
             </View>
@@ -167,7 +226,7 @@ export default function ProfileScreen() {
                   hasPremiumAccess ? COMMON_STYLES.outlineBtnText : COMMON_STYLES.primaryBtnText
                 }
               >
-                {hasPremiumAccess ? 'प्रबंधित करें' : 'अनलॉक करें'}
+                {hasPremiumAccess ? t('profileManageBtn') : t('profileUnlockBtn')}
               </Text>
             </Pressable>
           </View>
@@ -175,35 +234,35 @@ export default function ProfileScreen() {
 
         {/* Preferences Card */}
         <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>प्राथमिकताएँ (Preferences)</Text>
+          <Text style={COMMON_STYLES.sectionTitle}>{t('profilePrefsTitle')}</Text>
           {user && (
             <View style={{ marginTop: 12, gap: 6 }}>
-              <Text style={styles.fieldLabel}>पूरा नाम (Full Name)</Text>
+              <Text style={styles.fieldLabel}>{t('profileNameLabel')}</Text>
               <TextInput
                 style={COMMON_STYLES.input}
                 value={nameInput}
                 onChangeText={setNameInput}
-                placeholder="आपका नाम"
+                placeholder={t('profileNamePlaceholder')}
               />
             </View>
           )}
 
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>पसंदीदा भाषा (Language)</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('profileLanguageLabel')}</Text>
           <View style={styles.rowGap}>
-            {(['hi', 'en'] as const).map((lang) => (
+            {SUPPORTED_LANGUAGES.map((opt) => (
               <Pressable
-                key={lang}
-                onPress={() => setLangInput(lang)}
-                style={[styles.chip, langInput === lang && styles.chipActive]}
+                key={opt.code}
+                onPress={() => setLanguage(opt.code)}
+                style={[styles.chip, language === opt.code && styles.chipActive]}
               >
-                <Text style={[styles.chipText, langInput === lang && { color: '#FFFFFF' }]}>
-                  {lang === 'hi' ? 'हिंदी' : 'English'}
+                <Text style={[styles.chipText, language === opt.code && { color: '#FFFFFF' }]}>
+                  {opt.nativeLabel}
                 </Text>
               </Pressable>
             ))}
           </View>
 
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>मेरी राशि (Zodiac Sign)</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('profileRashiLabel')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rowGap}>
             {RASHIFAL_LIST.map((r) => (
               <Pressable
@@ -212,14 +271,14 @@ export default function ProfileScreen() {
                 style={[styles.chip, selectedRashi === r.key && styles.chipActive]}
               >
                 <Text style={[styles.chipText, selectedRashi === r.key && { color: '#FFFFFF' }]}>
-                  {r.symbol} {r.nameHindi}
+                  {r.symbol} {getRashiName(r, language)}
                 </Text>
               </Pressable>
             ))}
           </ScrollView>
 
           <Pressable onPress={handleSavePrefs} style={[COMMON_STYLES.primaryBtn, { marginTop: 14 }]}>
-            <Text style={COMMON_STYLES.primaryBtnText}>प्राथमिकताएँ सहेजें</Text>
+            <Text style={COMMON_STYLES.primaryBtnText}>{t('profileSavePrefsBtn')}</Text>
           </Pressable>
 
           {saveMessage && (
@@ -231,13 +290,13 @@ export default function ProfileScreen() {
 
         {/* Daily Reminder Notification Preferences */}
         <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>दैनिक रिमाइंडर (Opt-In Notifications)</Text>
+          <Text style={COMMON_STYLES.sectionTitle}>{t('profileRemindersTitle')}</Text>
           <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-            बिना आपकी अनुमति के कोई सूचना नहीं भेजी जाएगी।
+            {t('profileRemindersNote')}
           </Text>
 
           <View style={styles.switchRow}>
-            <Text style={COMMON_STYLES.bodyText}>दैनिक पूजा रिमाइंडर</Text>
+            <Text style={COMMON_STYLES.bodyText}>{t('profilePoojaReminder')}</Text>
             <Switch
               value={reminderPrefs.dailyPoojaEnabled}
               onValueChange={(v) => void handleToggleReminder('dailyPoojaEnabled', v)}
@@ -246,7 +305,7 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.switchRow}>
-            <Text style={COMMON_STYLES.bodyText}>दैनिक मंत्र जप रिमाइंडर</Text>
+            <Text style={COMMON_STYLES.bodyText}>{t('profileMantraReminder')}</Text>
             <Switch
               value={reminderPrefs.dailyMantraEnabled}
               onValueChange={(v) => void handleToggleReminder('dailyMantraEnabled', v)}
@@ -254,21 +313,21 @@ export default function ProfileScreen() {
             />
           </View>
 
-          <Text style={[styles.fieldLabel, { marginTop: 10 }]}>रिमाइंडर समय (IST):</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 10 }]}>{t('profileReminderTime')}</Text>
           <View style={styles.rowGap}>
-            {TIME_OPTIONS.map((t) => (
+            {TIME_OPTIONS.map((tOpt) => (
               <Pressable
-                key={t}
-                onPress={() => void updateReminderPrefs({ preferredTime: t }).then(setReminderMessage)}
-                style={[styles.chip, reminderPrefs.preferredTime === t && styles.chipActive]}
+                key={tOpt}
+                onPress={() => void updateReminderPrefs({ preferredTime: tOpt }).then(setReminderMessage)}
+                style={[styles.chip, reminderPrefs.preferredTime === tOpt && styles.chipActive]}
               >
                 <Text
                   style={[
                     styles.chipText,
-                    reminderPrefs.preferredTime === t && { color: '#FFFFFF' },
+                    reminderPrefs.preferredTime === tOpt && { color: '#FFFFFF' },
                   ]}
                 >
-                  {t}
+                  {tOpt}
                 </Text>
               </Pressable>
             ))}
@@ -283,10 +342,12 @@ export default function ProfileScreen() {
 
         {/* Favorite Mantras */}
         <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>पसंदीदा मंत्र ({favoriteMantras.length})</Text>
+          <Text style={COMMON_STYLES.sectionTitle}>
+            {t('profileFavMantrasTitle', { count: favoriteMantras.length })}
+          </Text>
           {favoriteMantras.length === 0 ? (
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
-              अभी कोई मंत्र पसंदीदा में नहीं है।
+              {t('profileFavMantrasEmpty')}
             </Text>
           ) : (
             <View style={{ marginTop: 10, gap: 8 }}>
@@ -297,8 +358,8 @@ export default function ProfileScreen() {
                   style={styles.listRow}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.btnLabel}>{m.titleHindi}</Text>
-                    <Text style={COMMON_STYLES.mutedText}>{m.deityHindi}</Text>
+                    <Text style={styles.btnLabel}>{getMantraTitle(m, language)}</Text>
+                    <Text style={COMMON_STYLES.mutedText}>{getMantraDeityName(m, language)}</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
                 </Pressable>
@@ -309,10 +370,12 @@ export default function ProfileScreen() {
 
         {/* Favorite Audio */}
         <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>पसंदीदा भक्ति ऑडियो ({favoriteAudios.length})</Text>
+          <Text style={COMMON_STYLES.sectionTitle}>
+            {t('profileFavAudioTitle', { count: favoriteAudios.length })}
+          </Text>
           {favoriteAudios.length === 0 ? (
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
-              भक्ति संगीत से किसी ट्रैक को ❤️ करके यहाँ सहेजें।
+              {t('profileFavAudioEmpty')}
             </Text>
           ) : (
             <View style={{ marginTop: 10, gap: 8 }}>
@@ -323,8 +386,8 @@ export default function ProfileScreen() {
                   style={styles.listRow}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.btnLabel}>{a.titleHindi}</Text>
-                    <Text style={COMMON_STYLES.mutedText}>{a.deityNameHindi}</Text>
+                    <Text style={styles.btnLabel}>{getAudioTitle(a, language)}</Text>
+                    <Text style={COMMON_STYLES.mutedText}>{getAudioDeityName(a, language)}</Text>
                   </View>
                   <Ionicons name="play-circle-outline" size={22} color={COLORS.primary} />
                 </Pressable>
@@ -335,21 +398,27 @@ export default function ProfileScreen() {
 
         {/* Jaap History */}
         <View style={COMMON_STYLES.card}>
-          <Text style={COMMON_STYLES.sectionTitle}>मेरा जप इतिहास ({jaapHistory.length})</Text>
+          <Text style={COMMON_STYLES.sectionTitle}>
+            {t('profileJaapHistoryTitle', { count: jaapHistory.length })}
+          </Text>
           {jaapHistory.length === 0 ? (
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 6 }]}>
-              अभी कोई जप सत्र सहेजा नहीं गया है।
+              {t('profileJaapHistoryEmpty')}
             </Text>
           ) : (
             <View style={{ marginTop: 10, gap: 8 }}>
-              {jaapHistory.slice(0, 8).map((item) => (
-                <View key={item.id} style={styles.listRow}>
-                  <Text style={[styles.btnLabel, { flex: 1 }]}>
-                    {item.mantraTitleHindi} ({item.completedCount}/{item.targetCount})
-                  </Text>
-                  <Text style={COMMON_STYLES.mutedText}>{item.dateIst}</Text>
-                </View>
-              ))}
+              {jaapHistory.slice(0, 8).map((item) => {
+                const linked = getMantraBySlug(item.mantraSlug);
+                const label = linked ? getMantraTitle(linked, language) : item.mantraTitleHindi;
+                return (
+                  <View key={item.id} style={styles.listRow}>
+                    <Text style={[styles.btnLabel, { flex: 1 }]}>
+                      {label} ({item.completedCount}/{item.targetCount})
+                    </Text>
+                    <Text style={COMMON_STYLES.mutedText}>{item.dateIst}</Text>
+                  </View>
+                );
+              })}
             </View>
           )}
         </View>

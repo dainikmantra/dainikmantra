@@ -8,6 +8,7 @@ import { FullAudioModal } from '../src/components/FullAudioModal';
 import { MiniAudioBar } from '../src/components/MiniAudioBar';
 import { ContentProvider } from '../src/context/ContentContext';
 import { MobileStateProvider, useMobileState } from '../src/context/MobileStateContext';
+import { LanguageProvider, useTranslation } from '../src/i18n';
 import { COLORS } from '../src/lib/theme';
 
 const TAB_ROUTES = new Set(['/', '/index', '/pooja', '/jaap', '/rashifal', '/profile']);
@@ -16,6 +17,7 @@ function SubscriptionRouterShell() {
   const router = useRouter();
   const pathname = usePathname() || '/';
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const {
     user,
     authLoading,
@@ -129,18 +131,18 @@ function SubscriptionRouterShell() {
       if (exitDialogOpenRef.current) return true;
       exitDialogOpenRef.current = true;
       Alert.alert(
-        'DainikMantra',
-        'क्या आप DainikMantra से बाहर निकलना चाहते हैं?',
+        t('exitDialogTitle'),
+        t('exitDialogMessage'),
         [
           {
-            text: 'Cancel',
+            text: t('cancel'),
             style: 'cancel',
             onPress: () => {
               exitDialogOpenRef.current = false;
             },
           },
           {
-            text: 'Exit',
+            text: t('exit'),
             style: 'destructive',
             onPress: () => {
               exitDialogOpenRef.current = false;
@@ -159,7 +161,7 @@ function SubscriptionRouterShell() {
     });
 
     return () => subscription.remove();
-  }, [closeFullPlayer, isFullPlayerOpen, pathname, router]);
+  }, [closeFullPlayer, isFullPlayerOpen, pathname, router, t]);
 
   const isOnTabRoot = TAB_ROUTES.has(pathname);
   const miniBottom = isOnTabRoot
@@ -194,7 +196,7 @@ function SubscriptionRouterShell() {
                 }
               }}
               style={{ paddingRight: 14, paddingVertical: 6 }}
-              accessibilityLabel="वापस जाएँ"
+              accessibilityLabel={t('goBack')}
             >
               <Ionicons name="arrow-back" size={24} color={COLORS.secondary} />
             </Pressable>
@@ -203,12 +205,13 @@ function SubscriptionRouterShell() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
-        <Stack.Screen name="subscription" options={{ title: 'सदस्यता एवं 2-दिन ट्रायल' }} />
-        <Stack.Screen name="mantras/index" options={{ title: 'संस्कृत मंत्र संग्रह' }} />
-        <Stack.Screen name="mantras/[slug]" options={{ title: 'मंत्र विवरण एवं अर्थ' }} />
-        <Stack.Screen name="deities/index" options={{ title: 'प्रमुख देवी-देवता' }} />
-        <Stack.Screen name="deities/[slug]" options={{ title: 'देवता एवं पूजा विवरण' }} />
-        <Stack.Screen name="music" options={{ title: 'भक्ति संगीत एवं आरती' }} />
+        <Stack.Screen name="subscription" options={{ title: t('subScreenTitle') }} />
+        <Stack.Screen name="mantras/index" options={{ title: t('mantrasHeaderTitle') }} />
+        <Stack.Screen name="mantras/[slug]" options={{ title: t('mantraDetailTitle') }} />
+        <Stack.Screen name="deities/index" options={{ title: t('deitiesHeaderTitle') }} />
+        <Stack.Screen name="deities/[slug]" options={{ title: t('deityPoojaMethodTitle') }} />
+        <Stack.Screen name="music" options={{ title: t('musicHeaderTitle') }} />
+        <Stack.Screen name="settings" options={{ title: t('settingsTitle') }} />
       </Stack>
 
       {pathname !== '/auth' && (
@@ -226,7 +229,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ContentProvider>
         <MobileStateProvider>
-          <SubscriptionRouterShell />
+          <LanguageProvider>
+            <SubscriptionRouterShell />
+          </LanguageProvider>
         </MobileStateProvider>
       </ContentProvider>
     </SafeAreaProvider>

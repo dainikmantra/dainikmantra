@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
 import { Maximize2, Music, Pause, Play, SkipForward, X } from 'lucide-react';
+import { getAudioTitle } from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
+import { useTranslation } from '../i18n';
 import { FullScreenAudioPlayer } from './FullScreenAudioPlayer';
 
 export function MiniMusicPlayer() {
+  const { language, t } = useTranslation();
   const {
     activeAudioItem,
     audioStatus,
@@ -44,14 +47,14 @@ export function MiniMusicPlayer() {
               </span>
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 <strong style={{ color: 'var(--color-secondary)', display: 'block', fontSize: '0.9rem' }}>
-                  {activeAudioItem.titleHindi}
+                  {getAudioTitle(activeAudioItem, language)}
                 </strong>
                 <span style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>
                   {audioStatus === 'playing'
-                    ? 'चल रहा है (Playing)'
+                    ? t('musicStatusPlaying')
                     : audioStatus === 'loading'
-                    ? 'लोड हो रहा है...'
-                    : 'विराम (Paused)'}
+                    ? t('musicStatusLoading')
+                    : t('musicStatusPaused')}
                 </span>
               </span>
             </Link>
@@ -62,7 +65,7 @@ export function MiniMusicPlayer() {
                 className="btn btn-primary btn-sm"
                 style={{ minHeight: 38, padding: '6px 12px' }}
                 onClick={toggleMusicPlay}
-                aria-label={audioStatus === 'playing' ? 'Pause music' : 'Play music'}
+                aria-label={audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
               >
                 {audioStatus === 'playing' ? <Pause size={16} /> : <Play size={16} />}
               </button>
@@ -71,7 +74,7 @@ export function MiniMusicPlayer() {
                 className="btn btn-soft btn-sm"
                 style={{ minHeight: 38, padding: '6px 10px' }}
                 onClick={() => playNextTrack()}
-                aria-label="Next track"
+                aria-label={t('next')}
               >
                 <SkipForward size={16} />
               </button>
@@ -80,8 +83,8 @@ export function MiniMusicPlayer() {
                 className="btn btn-soft btn-sm"
                 style={{ minHeight: 38, padding: '6px 10px' }}
                 onClick={openFullPlayer}
-                aria-label="Open full-screen audio player"
-                title="Full Player"
+                aria-label={t('homeFullPlayerBtn')}
+                title={t('homeFullPlayerBtn')}
               >
                 <Maximize2 size={16} />
               </button>
@@ -90,7 +93,7 @@ export function MiniMusicPlayer() {
                 className="btn btn-soft btn-sm"
                 style={{ minHeight: 38, padding: '6px 10px' }}
                 onClick={stopMusic}
-                aria-label="Close mini player"
+                aria-label={t('musicHideMiniPlayer')}
               >
                 <X size={16} />
               </button>

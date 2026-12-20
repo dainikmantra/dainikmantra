@@ -24,12 +24,20 @@ import {
 import {
   AARTI_CATALOG,
   BHAKTI_AUDIO_CATEGORIES,
+  getAartiDeityName,
+  getAartiNote,
+  getAartiTitle,
+  getAudioDeityName,
+  getAudioTitle,
+  getBhaktiCategoryLabel,
+  getDeityName,
   type AudioItem,
   type BhaktiAudioCategoryKey,
 } from '@dainikmantra/shared';
 import { DeityPortrait } from '../components/DeityPortrait';
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
+import { useTranslation } from '../i18n';
 
 function formatAudioTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
@@ -41,6 +49,7 @@ function formatAudioTime(seconds: number): string {
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5] as const;
 
 export function MusicPage() {
+  const { language, t } = useTranslation();
   const { deities, audioTracks, getAudioById } = useDevotionalContent();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCat = (searchParams.get('category') as BhaktiAudioCategoryKey | 'all') || 'all';
@@ -139,8 +148,9 @@ export function MusicPage() {
       ? audioDuration
       : activeAudioItem?.durationSeconds ?? 18;
 
-  const repeatLabel =
-    repeatMode === 'one' ? 'Repeat: 1' : repeatMode === 'all' ? 'Repeat: All' : 'Repeat: Off';
+  const repeatLabel = t('musicRepeatLabel', {
+    mode: repeatMode === 'one' ? '1' : repeatMode === 'all' ? 'All' : 'Off',
+  });
 
   const handleDownload = async (item: AudioItem) => {
     const res = await downloadAudioTrack(item);
@@ -163,12 +173,12 @@ export function MusicPage() {
       <div className="container">
         <div className="section-header">
           <div>
-            <span className="badge">आरती, भजन, मंत्र, चालीसा एवं ध्यान संगीत</span>
+            <span className="badge">{t('navMusic')}</span>
             <h1 className="section-title" style={{ marginTop: 10 }}>
-              भक्ति संगीत (Bhakti Audio Library)
+              {t('musicHeaderTitle')}
             </h1>
             <p className="section-subtitle">
-              8 श्रेणियाँ, भगवान-वार आरती संग्रह, MP3 डाउनलोड, प्लेलिस्ट एवं पूर्ण-स्क्रीन ऑडियो प्लेयर
+              {t('musicAvailabilityBanner', { count: audioTracks.length })}
             </p>
           </div>
         </div>
@@ -177,7 +187,7 @@ export function MusicPage() {
         <div className="notice-box font-hindi" style={{ marginBottom: 24, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <Info size={20} style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <strong>ऑडियो संग्रह स्थिति:</strong> अभी केवल सत्यापित उपलब्ध ऑडियो फाइलें ({audioTracks.length} मूल ध्यान/मंदिर ट्रैक) सक्रिय हैं। सभी 10 देवताओं के आरती व भजन MP3 <code>public/assets/audio/</code> या Supabase Storage में जोड़े जाने तक स्पष्ट रूप से <em>"ऑडियो जल्द उपलब्ध होगा।"</em> दर्शाया गया है—कोई नकली MP3 पथ या नकली प्लेबैक नहीं जोड़ा गया है।
+            {t('musicAvailabilityBanner', { count: audioTracks.length })}
           </div>
         </div>
 
@@ -197,39 +207,42 @@ export function MusicPage() {
                   <DeityPortrait
                     deityId={activeAudioItem.deityId}
                     theme={activeAudioItem.deityTheme}
-                    deityNameHindi={activeAudioItem.deityNameHindi}
+                    deityNameHindi={getAudioDeityName(activeAudioItem, language)}
                     variant="card"
                   />
                 </div>
                 <div>
                   <span className="badge badge-verified" style={{ fontSize: '0.75rem', marginBottom: 4 }}>
-                    {BHAKTI_AUDIO_CATEGORIES.find((c) => c.key === activeAudioItem.category)?.labelHindi} • {activeAudioItem.language}
+                    {(() => {
+                      const cat = BHAKTI_AUDIO_CATEGORIES.find((c) => c.key === activeAudioItem.category);
+                      return cat ? getBhaktiCategoryLabel(cat, language) : activeAudioItem.category;
+                    })()} • {activeAudioItem.language}
                   </span>
                   <h2 style={{ margin: 0, fontSize: '1.24rem', color: 'var(--color-secondary)' }}>
-                    {activeAudioItem.titleHindi}
+                    {getAudioTitle(activeAudioItem, language)}
                   </h2>
                   <div style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
-                    {activeAudioItem.deityNameHindi} • {activeAudioItem.sourceInfo}
+                    {getAudioDeityName(activeAudioItem, language)} • {activeAudioItem.sourceInfo}
                   </div>
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                <button type="button" className="btn btn-soft btn-sm" onClick={() => playPrevTrack()} aria-label="Previous track">
+                <button type="button" className="btn btn-soft btn-sm" onClick={() => playPrevTrack()} aria-label={t('previous')}>
                   <SkipBack size={17} />
                 </button>
                 <button type="button" className="btn btn-primary btn-sm" onClick={toggleMusicPlay}>
                   {audioStatus === 'loading' ? <Loader2 size={17} /> : audioStatus === 'playing' ? <Pause size={17} /> : <Play size={17} />}
-                  {audioStatus === 'playing' ? 'Pause' : 'Play'}
+                  {audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
                 </button>
-                <button type="button" className="btn btn-soft btn-sm" onClick={() => playNextTrack()} aria-label="Next track">
+                <button type="button" className="btn btn-soft btn-sm" onClick={() => playNextTrack()} aria-label={t('next')}>
                   <SkipForward size={17} />
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${shuffleOn ? 'btn-secondary' : 'btn-soft'}`}
                   onClick={toggleShuffle}
-                  title="Shuffle playlist"
+                  title={shuffleOn ? t('musicShuffleOn') : t('musicShuffleOff')}
                 >
                   <Shuffle size={16} />
                 </button>
@@ -241,7 +254,7 @@ export function MusicPage() {
                   <Repeat size={16} /> {repeatLabel}
                 </button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={openFullPlayer}>
-                  <Maximize2 size={16} /> Full Player
+                  <Maximize2 size={16} /> {t('homeFullPlayerBtn')}
                 </button>
               </div>
             </div>
@@ -285,7 +298,11 @@ export function MusicPage() {
                     {formatAudioTime(audioCurrentTime)} / {audioDuration > 0 ? formatAudioTime(audioDuration) : activeAudioItem.durationLabel}
                   </span>
                   <span>
-                    {audioStatus === 'playing' ? 'चल रहा है (Playing)' : audioStatus === 'paused' ? 'विराम (Paused)' : 'तैयार (Ready)'}
+                    {audioStatus === 'playing'
+                      ? t('musicStatusPlaying')
+                      : audioStatus === 'paused'
+                        ? t('musicStatusPaused')
+                        : t('musicStatusIdle')}
                   </span>
                 </div>
               </div>
@@ -307,7 +324,9 @@ export function MusicPage() {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>गति:</span>
+                <span style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                  {t('musicSpeedLabel')}
+                </span>
                 {SPEED_OPTIONS.map((rate) => (
                   <button
                     key={rate}
@@ -328,7 +347,7 @@ export function MusicPage() {
                   className={`btn btn-sm ${isFavoriteAudio(activeAudioItem.id) ? 'btn-secondary' : 'btn-soft'}`}
                 >
                   <Heart size={15} fill={isFavoriteAudio(activeAudioItem.id) ? '#FFFFFF' : 'none'} />
-                  {isFavoriteAudio(activeAudioItem.id) ? 'पसंदीदा' : 'Favourite'}
+                  {isFavoriteAudio(activeAudioItem.id) ? t('mantraRemoveFavorite') : t('mantraAddFavorite')}
                 </button>
                 {activeAudioItem.downloadPermitted && (
                   <button
@@ -336,7 +355,7 @@ export function MusicPage() {
                     onClick={() => handleDownload(activeAudioItem)}
                     className="btn btn-outline btn-sm"
                   >
-                    <Download size={15} /> Download ({activeAudioItem.downloadFilename})
+                    <Download size={15} /> {t('musicDownloadAudioBtn')} ({activeAudioItem.downloadFilename})
                   </button>
                 )}
               </div>
@@ -371,52 +390,49 @@ export function MusicPage() {
                 color: 'var(--color-text-muted)',
               }}
             />
-            <input
-              type="search"
-              className="input-field"
-              style={{ paddingLeft: 44 }}
-              placeholder="आरती, भजन, मंत्र, चालीसा, देवता या श्रेणी खोजें (जैसे: शिव, हनुमान, ध्यान)..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search bhakti audio"
-            />
-          </div>
+              <input
+                type="search"
+                className="input-field"
+                style={{ paddingLeft: 44 }}
+                placeholder={t('musicSearchPlaceholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label={t('musicSearchPlaceholder')}
+              />
+            </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-secondary' : 'btn-soft'}`}
-              onClick={() => handleCategoryChange('all')}
-            >
-              सभी ({audioTracks.length} उपलब्ध)
-            </button>
-            {BHAKTI_AUDIO_CATEGORIES.map((cat) => (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button
-                key={cat.key}
                 type="button"
-                className={`btn btn-sm ${selectedCategory === cat.key ? 'btn-secondary' : 'btn-soft'}`}
-                onClick={() => handleCategoryChange(cat.key)}
+                className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-secondary' : 'btn-soft'}`}
+                onClick={() => handleCategoryChange('all')}
               >
-                {cat.code}. {cat.labelHindi}
+                {t('musicAllCategories')} ({audioTracks.length})
               </button>
-            ))}
+              {BHAKTI_AUDIO_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  className={`btn btn-sm ${selectedCategory === cat.key ? 'btn-secondary' : 'btn-soft'}`}
+                  onClick={() => handleCategoryChange(cat.key)}
+                >
+                  {cat.code}. {getBhaktiCategoryLabel(cat, language)}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
         {/* Available Audio Tracks for Selected Category / Search */}
         {(selectedCategory !== 'aarti' || filteredAudio.length > 0) && (
           <section style={{ marginBottom: 36 }}>
             <h2 className="section-title" style={{ fontSize: '1.42rem', marginBottom: 14 }}>
-              उपलब्ध भक्ति एवं ध्यान ऑडियो ({filteredAudio.length})
+              {t('musicAvailableTracksTitle', { count: filteredAudio.length })}
             </h2>
 
             {filteredAudio.length === 0 ? (
               <div className="card" style={{ textAlign: 'center', padding: 28 }}>
                 <p className="font-hindi" style={{ margin: '0 0 8px', fontWeight: 600 }}>
-                  इस श्रेणी में अभी कोई MP3 / ऑडियो फाइल उपलब्ध नहीं है।
-                </p>
-                <p className="font-hindi" style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.92rem' }}>
-                  ऑडियो जल्द उपलब्ध होगा। जब स्वामी द्वारा MP3 फाइलें अपलोड की जाएँगी, वे स्वतः यहाँ चलने व डाउनलोड होने लगेंगी।
+                  {t('musicAudioUnavailableNotice')}
                 </p>
               </div>
             ) : (
@@ -424,6 +440,7 @@ export function MusicPage() {
                 {filteredAudio.map((item) => {
                   const isActive = item.id === activeTrackId;
                   const favored = isFavoriteAudio(item.id);
+                  const cat = BHAKTI_AUDIO_CATEGORIES.find((c) => c.key === item.category);
                   return (
                     <div
                       key={item.id}
@@ -440,18 +457,18 @@ export function MusicPage() {
                         <DeityPortrait
                           deityId={item.deityId}
                           theme={item.deityTheme}
-                          deityNameHindi={item.deityNameHindi}
+                          deityNameHindi={getAudioDeityName(item, language)}
                           variant="thumb"
                         />
                         <div>
                           <span className="badge badge-verified" style={{ fontSize: '0.72rem', marginBottom: 4 }}>
-                            {BHAKTI_AUDIO_CATEGORIES.find((c) => c.key === item.category)?.labelHindi} • {item.durationLabel}
+                            {cat ? getBhaktiCategoryLabel(cat, language) : item.category} • {item.durationLabel}
                           </span>
                           <h3 style={{ margin: 0, fontSize: '1.06rem', color: 'var(--color-secondary)' }}>
-                            {item.titleHindi}
+                            {getAudioTitle(item, language)}
                           </h3>
                           <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                            {item.deityNameHindi}
+                            {getAudioDeityName(item, language)}
                           </div>
                         </div>
                       </div>
@@ -467,7 +484,7 @@ export function MusicPage() {
                           className={`btn btn-sm ${isActive && audioStatus === 'playing' ? 'btn-secondary' : 'btn-primary'}`}
                         >
                           {isActive && audioStatus === 'playing' ? <Pause size={15} /> : <Play size={15} />}
-                          {isActive && audioStatus === 'playing' ? 'Pause' : 'Play'}
+                          {isActive && audioStatus === 'playing' ? t('homePauseBtn') : t('homePlayBtn')}
                         </button>
 
                         {item.downloadPermitted && (
@@ -475,9 +492,9 @@ export function MusicPage() {
                             type="button"
                             onClick={() => handleDownload(item)}
                             className="btn btn-outline btn-sm"
-                            aria-label={`Download ${item.titleHindi}`}
+                            aria-label={t('musicDownloadAudioBtn')}
                           >
-                            <Download size={15} /> डाउनलोड
+                            <Download size={15} /> {t('musicSaveOfflineBtn')}
                           </button>
                         )}
 
@@ -485,7 +502,7 @@ export function MusicPage() {
                           type="button"
                           onClick={() => toggleFavoriteAudio(item.id)}
                           className={`btn btn-sm ${favored ? 'btn-secondary' : 'btn-soft'}`}
-                          aria-label="Toggle favorite"
+                          aria-label={t('mantraAddFavorite')}
                         >
                           <Heart size={15} fill={favored ? '#FFFFFF' : 'none'} />
                         </button>
@@ -508,13 +525,10 @@ export function MusicPage() {
         <section style={{ marginBottom: 38 }}>
           <div className="section-header">
             <div>
-              <span className="badge">भगवान के अनुसार आरती संग्रह</span>
+              <span className="badge">{t('musicAartiCatalogTitle', { count: filteredAartis.length })}</span>
               <h2 className="section-title" style={{ marginTop: 8 }}>
-                आरती संग्रह (God-Wise Aarti Library)
+                {t('musicAartiCatalogTitle', { count: filteredAartis.length })}
               </h2>
-              <p className="section-subtitle">
-                10 प्रमुख देवी-देवताओं की आरती — उपलब्ध MP3 चलने व डाउनलोड करने योग्य, अनुपलब्ध पर स्पष्ट सूचना
-              </p>
             </div>
           </div>
 
@@ -528,7 +542,7 @@ export function MusicPage() {
                     <DeityPortrait
                       deityId={entry.deityId}
                       theme={entry.deityTheme}
-                      deityNameHindi={entry.deityNameHindi}
+                      deityNameHindi={getAartiDeityName(entry, language)}
                       variant="card"
                     />
                   </div>
@@ -536,7 +550,7 @@ export function MusicPage() {
                   <div style={{ flex: '1 1 230px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span className="badge badge-soft" style={{ fontSize: '0.75rem' }}>
-                        {entry.deityNameHindi}
+                        {getAartiDeityName(entry, language)}
                       </span>
                       {linkedAudio && (
                         <span className="badge badge-verified" style={{ fontSize: '0.74rem' }}>
@@ -546,11 +560,11 @@ export function MusicPage() {
                     </div>
 
                     <h3 style={{ margin: 0, fontSize: '1.12rem', color: 'var(--color-secondary)' }}>
-                      {entry.aartiTitleHindi}
+                      {getAartiTitle(entry, language)}
                     </h3>
 
                     <p className="font-hindi" style={{ margin: 0, fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
-                      {entry.relatedNoteHindi}
+                      {getAartiNote(entry, language)}
                     </p>
 
                     {linkedAudio ? (
@@ -561,7 +575,7 @@ export function MusicPage() {
                           className={`btn btn-sm ${isPlayingThis ? 'btn-secondary' : 'btn-primary'}`}
                         >
                           {isPlayingThis ? <Pause size={15} /> : <Play size={15} />}
-                          {isPlayingThis ? 'Pause' : 'Play'}
+                          {isPlayingThis ? t('homePauseBtn') : t('homePlayBtn')}
                         </button>
                         {linkedAudio.downloadPermitted && (
                           <button
@@ -569,7 +583,7 @@ export function MusicPage() {
                             onClick={() => handleDownload(linkedAudio)}
                             className="btn btn-outline btn-sm"
                           >
-                            <Download size={15} /> Download MP3
+                            <Download size={15} /> {t('musicDownloadAudioBtn')}
                           </button>
                         )}
                         <button
@@ -586,10 +600,10 @@ export function MusicPage() {
                           className="badge"
                           style={{ backgroundColor: '#FFF3E0', color: 'var(--color-secondary)', fontSize: '0.82rem' }}
                         >
-                          ऑडियो जल्द उपलब्ध होगा।
+                          {t('musicAudioUnavailableNotice')}
                         </span>
                         <Link to={`/deities/${entry.deitySlug}`} className="btn btn-soft btn-sm">
-                          {entry.deityNameHindi} विवरण
+                          {getAartiDeityName(entry, language)} — {t('musicDeityPageLink')}
                         </Link>
                       </div>
                     )}
@@ -605,14 +619,11 @@ export function MusicPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--color-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <ListMusic size={21} /> भगवान के अनुसार प्लेलिस्ट (God-Wise Playlists)
+                <ListMusic size={21} /> {t('musicDeityPlaylistTitle')}
               </h2>
-              <div className="font-hindi" style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-                किसी भी देवता को चुनकर उनसे जुड़ा उपलब्ध भक्ति ऑडियो सुनें
-              </div>
             </div>
             <Link to={`/deities/${selectedDeityObj.slug}`} className="btn btn-outline btn-sm">
-              {selectedDeityObj.nameHindi} पूजा व मंत्र
+              {getDeityName(selectedDeityObj, language)} — {t('deityOpenPoojaBtn')}
             </Link>
           </div>
 
@@ -624,7 +635,7 @@ export function MusicPage() {
                 onClick={() => setSelectedPlaylistDeityId(d.id)}
                 className={`btn btn-sm ${selectedPlaylistDeityId === d.id ? 'btn-secondary' : 'btn-soft'}`}
               >
-                {d.nameHindi}
+                {getDeityName(d, language)}
               </button>
             ))}
           </div>
@@ -634,31 +645,31 @@ export function MusicPage() {
               <DeityPortrait
                 deityId={selectedDeityObj.id}
                 theme={selectedDeityObj.theme}
-                deityNameHindi={selectedDeityObj.nameHindi}
+                deityNameHindi={getDeityName(selectedDeityObj, language)}
                 variant="card"
               />
             </div>
             <div style={{ flex: '1 1 260px' }}>
               <h3 style={{ margin: '0 0 6px', color: 'var(--color-secondary)' }}>
-                {selectedDeityObj.nameHindi} प्लेलिस्ट
+                {getDeityName(selectedDeityObj, language)}
               </h3>
               {selectedDeityAudio.length === 0 ? (
                 <p className="font-hindi" style={{ margin: 0, color: 'var(--color-text-muted)' }}>
-                  {selectedDeityObj.nameHindi} के लिए ऑडियो फाइलें ({selectedDeityAarti?.sourceReference ?? 'MP3'}) जल्द उपलब्ध होंगी।
+                  {t('musicNoDeityTracks', { deity: getDeityName(selectedDeityObj, language) })} ({selectedDeityAarti?.sourceReference ?? 'MP3'})
                 </p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {selectedDeityAudio.map((aud) => (
                     <div key={aud.id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#FFFFFF', borderRadius: '8px', border: '1px solid var(--color-border)' }}>
                       <span>
-                        <strong>{aud.titleHindi}</strong> ({aud.durationLabel})
+                        <strong>{getAudioTitle(aud, language)}</strong> ({aud.durationLabel})
                       </span>
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
                         onClick={() => selectTrack(aud.id, true)}
                       >
-                        <Play size={14} /> चलाएँ
+                        <Play size={14} /> {t('homePlayBtn')}
                       </button>
                     </div>
                   ))}
@@ -672,17 +683,17 @@ export function MusicPage() {
         <section className="grid-3">
           <div className="card">
             <h2 style={{ margin: '0 0 12px', fontSize: '1.12rem', color: 'var(--color-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Heart size={18} /> पसंदीदा ऑडियो ({favoriteItems.length})
+              <Heart size={18} /> {t('profileFavAudioTitle', { count: favoriteItems.length })}
             </h2>
             {favoriteItems.length === 0 ? (
               <p className="font-hindi" style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-                किसी भी उपलब्ध ट्रैक पर दिल (Heart) आइकन दबाकर यहाँ सहेजें।
+                {t('profileFavAudioEmpty')}
               </p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {favoriteItems.map((aud) => (
                   <div key={aud.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{aud.titleHindi}</span>
+                    <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{getAudioTitle(aud, language)}</span>
                     <button type="button" className="btn btn-soft btn-sm" onClick={() => selectTrack(aud.id, true)}>
                       <Play size={14} />
                     </button>
@@ -694,11 +705,13 @@ export function MusicPage() {
 
           <div className="card">
             <h2 style={{ margin: '0 0 12px', fontSize: '1.12rem', color: 'var(--color-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <History size={18} /> हाल ही में सुना गया ({recentAudioPlays.length})
+              <History size={18} /> {language === 'en' ? `Recently Played (${recentAudioPlays.length})` : `हाल ही में सुना गया (${recentAudioPlays.length})`}
             </h2>
             {recentAudioPlays.length === 0 ? (
               <p className="font-hindi" style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-                चलाए गए ट्रैक यहाँ दिखेंगे ताकि आप वहीं से पुनः सुन सकें।
+                {language === 'en'
+                  ? 'Played tracks will appear here so you can resume right where you left off.'
+                  : 'चलाए गए ट्रैक यहाँ दिखेंगे ताकि आप वहीं से पुनः सुन सकें।'}
               </p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -708,14 +721,14 @@ export function MusicPage() {
                   return (
                     <div key={rec.audioId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: '0.88rem' }}>
-                        <strong>{aud.titleHindi}</strong> ({formatAudioTime(rec.lastPositionSeconds)})
+                        <strong>{getAudioTitle(aud, language)}</strong> ({formatAudioTime(rec.lastPositionSeconds)})
                       </span>
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
                         onClick={() => selectTrack(aud.id, true, rec.lastPositionSeconds)}
                       >
-                        Resume
+                        {t('jaapResume')}
                       </button>
                     </div>
                   );
@@ -726,18 +739,23 @@ export function MusicPage() {
 
           <div className="card">
             <h2 style={{ margin: '0 0 12px', fontSize: '1.12rem', color: 'var(--color-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Music size={18} /> मेरी प्लेलिस्ट ({userPlaylists.length})
+              <Music size={18} /> {language === 'en' ? `My Playlists (${userPlaylists.length})` : `मेरी प्लेलिस्ट (${userPlaylists.length})`}
             </h2>
             <form onSubmit={handleCreatePlaylist} style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
               <input
                 type="text"
                 className="input-field"
                 style={{ minHeight: 38, padding: '6px 10px' }}
-                placeholder="नई प्लेलिस्ट का नाम..."
+                placeholder={language === 'en' ? 'New playlist name...' : 'नई प्लेलिस्ट का नाम...'}
                 value={newPlaylistName}
                 onChange={(e) => setNewPlaylistName(e.target.value)}
               />
-              <button type="submit" className="btn btn-primary btn-sm" style={{ minHeight: 38 }} aria-label="Create playlist">
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                style={{ minHeight: 38 }}
+                aria-label={language === 'en' ? 'Create playlist' : 'प्लेलिस्ट बनाएँ'}
+              >
                 <Plus size={16} />
               </button>
             </form>
@@ -754,12 +772,14 @@ export function MusicPage() {
                         style={{ minHeight: 28, padding: '2px 8px', fontSize: '0.74rem' }}
                         onClick={() => addAudioToPlaylist(pl.id, activeAudioItem.id)}
                       >
-                        + वर्तमान ट्रैक जोड़ें
+                        + {language === 'en' ? 'Add current track' : 'वर्तमान ट्रैक जोड़ें'}
                       </button>
                     )}
                   </div>
                   {pl.audioIds.length === 0 ? (
-                    <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>प्लेलिस्ट खाली है</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                      {language === 'en' ? 'Playlist is empty' : 'प्लेलिस्ट खाली है'}
+                    </div>
                   ) : (
                     pl.audioIds.map((aid) => {
                       const aud = getAudioById(aid);
@@ -771,7 +791,7 @@ export function MusicPage() {
                             onClick={() => selectTrack(aud.id, true)}
                             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--color-text)', textAlign: 'left' }}
                           >
-                            ▶ {aud.titleHindi}
+                            ▶ {getAudioTitle(aud, language)}
                           </button>
                           <button
                             type="button"

@@ -12,6 +12,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   AARTI_CATALOG,
   BHAKTI_AUDIO_CATEGORIES,
+  getAartiDeityName,
+  getAartiNote,
+  getAartiTitle,
+  getAudioDeityName,
+  getAudioTitle,
+  getBhaktiCategoryLabel,
+  getDeityName,
   type AudioItem,
   type BhaktiAudioCategoryKey,
 } from '@dainikmantra/shared';
@@ -20,10 +27,12 @@ import { StateNotice } from '../src/components/StateNotice';
 import { LockedFeatureWrapper } from '../src/components/subscription/LockedFeatureWrapper';
 import { useDevotionalContent } from '../src/context/ContentContext';
 import { useMobileState } from '../src/context/MobileStateContext';
+import { useTranslation } from '../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../src/lib/theme';
 
 export default function MusicScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const { deities, audioTracks, getAudioById } = useDevotionalContent();
 
   const {
@@ -88,8 +97,8 @@ export default function MusicScreen() {
   return (
     <LockedFeatureWrapper
       variant="screen"
-      titleHindi="भक्ति संगीत एवं ध्यान नाद अनलॉक करें"
-      descriptionHindi="सभी भक्ति ऑडियो श्रेणियाँ, प्लेलिस्ट व ऑफ़लाइन सहेजने की सुविधा हेतु 2-दिन ट्रायल शुरू करें।"
+      titleHindi={t('lockAudioTitle')}
+      descriptionHindi={t('lockAudioDesc')}
     >
       <ScrollView
         style={COMMON_STYLES.screen}
@@ -98,7 +107,7 @@ export default function MusicScreen() {
       >
       <StateNotice
         variant="info"
-        message={`अभी ${audioTracks.length} सत्यापित ध्यान/मंदिर ट्रैक उपलब्ध हैं। जिन आरती या चालीसा की MP3 फाइलें अभी अपलोड नहीं हुई हैं, उन पर स्पष्ट रूप से "ऑडियो जल्द उपलब्ध होगा।" दर्शाया गया है।`}
+        message={t('musicAvailabilityBanner', { count: audioTracks.length })}
       />
 
       {audioError && <StateNotice variant="warning" message={audioError} />}
@@ -109,10 +118,12 @@ export default function MusicScreen() {
         <View style={COMMON_STYLES.cardHighlight}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.activeLabel}>वर्तमान ट्रैक</Text>
-              <Text style={COMMON_STYLES.sectionTitle}>{activeAudioItem.titleHindi}</Text>
+              <Text style={styles.activeLabel}>{t('musicCurrentPlayer')}</Text>
+              <Text style={COMMON_STYLES.sectionTitle}>
+                {getAudioTitle(activeAudioItem, language)}
+              </Text>
               <Text style={COMMON_STYLES.mutedText}>
-                {activeAudioItem.deityNameHindi} • {activeAudioItem.durationLabel}
+                {getAudioDeityName(activeAudioItem, language)} • {activeAudioItem.durationLabel}
               </Text>
             </View>
             <Pressable onPress={toggleMusicPlay} style={styles.bigPlay}>
@@ -128,7 +139,7 @@ export default function MusicScreen() {
             style={[COMMON_STYLES.outlineBtn, { marginTop: 12 }]}
           >
             <Ionicons name="expand-outline" size={18} color={COLORS.secondary} />
-            <Text style={COMMON_STYLES.outlineBtnText}>फुल-स्क्रीन प्लेयर खोलें</Text>
+            <Text style={COMMON_STYLES.outlineBtnText}>{t('homeFullPlayerBtn')}</Text>
           </Pressable>
         </View>
       )}
@@ -137,7 +148,7 @@ export default function MusicScreen() {
       <View style={COMMON_STYLES.card}>
         <TextInput
           style={COMMON_STYLES.input}
-          placeholder="आरती, भजन, मंत्र या देवता खोजें..."
+          placeholder={t('musicSearchPlaceholder')}
           value={query}
           onChangeText={setQuery}
         />
@@ -148,7 +159,7 @@ export default function MusicScreen() {
             style={[styles.pill, selectedCategory === 'all' && styles.pillActive]}
           >
             <Text style={[styles.pillText, selectedCategory === 'all' && { color: '#FFFFFF' }]}>
-              सभी ({audioTracks.length})
+              {t('musicAllCategories')} ({audioTracks.length})
             </Text>
           </Pressable>
           {BHAKTI_AUDIO_CATEGORIES.map((cat) => (
@@ -158,7 +169,7 @@ export default function MusicScreen() {
               style={[styles.pill, selectedCategory === cat.key && styles.pillActive]}
             >
               <Text style={[styles.pillText, selectedCategory === cat.key && { color: '#FFFFFF' }]}>
-                {cat.labelHindi}
+                {getBhaktiCategoryLabel(cat, language)}
               </Text>
             </Pressable>
           ))}
@@ -167,12 +178,14 @@ export default function MusicScreen() {
 
       {/* Available Tracks */}
       <View style={COMMON_STYLES.card}>
-        <Text style={COMMON_STYLES.sectionTitle}>उपलब्ध ऑडियो ({filteredAudio.length})</Text>
+        <Text style={COMMON_STYLES.sectionTitle}>
+          {t('musicAvailableTracksTitle', { count: filteredAudio.length })}
+        </Text>
         {filteredAudio.length === 0 ? (
           <View style={{ marginTop: 10 }}>
             <StateNotice
               variant="info"
-              message="ऑडियो जल्द उपलब्ध होगा। इस श्रेणी में सत्यापित MP3 जुड़ने पर स्वतः यहाँ उपलब्ध होंगे।"
+              message={t('musicAudioUnavailableNotice')}
             />
           </View>
         ) : (
@@ -187,14 +200,14 @@ export default function MusicScreen() {
                       <DeityPortraitView
                         deityId={item.deityId}
                         theme={item.deityTheme}
-                        deityNameHindi={item.deityNameHindi}
+                        deityNameHindi={getAudioDeityName(item, language)}
                         height={64}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.trackTitle}>{item.titleHindi}</Text>
+                      <Text style={styles.trackTitle}>{getAudioTitle(item, language)}</Text>
                       <Text style={COMMON_STYLES.mutedText}>
-                        {item.deityNameHindi} • {item.durationLabel}
+                        {getAudioDeityName(item, language)} • {item.durationLabel}
                       </Text>
                       <Text style={[COMMON_STYLES.mutedText, { fontSize: 11.5 }]}>
                         {item.sourceInfo}
@@ -215,7 +228,7 @@ export default function MusicScreen() {
                         color="#FFFFFF"
                       />
                       <Text style={COMMON_STYLES.primaryBtnText}>
-                        {isPlayingThis ? 'Pause' : 'Play'}
+                        {isPlayingThis ? t('homePauseBtn') : t('homePlayBtn')}
                       </Text>
                     </Pressable>
 
@@ -248,7 +261,7 @@ export default function MusicScreen() {
 
       {/* God-Wise Playlists */}
       <View style={COMMON_STYLES.card}>
-        <Text style={COMMON_STYLES.sectionTitle}>भगवान के अनुसार प्लेलिस्ट</Text>
+        <Text style={COMMON_STYLES.sectionTitle}>{t('musicDeityPlaylistTitle')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
           {deities.slice(0, 10).map((d) => (
             <Pressable
@@ -257,7 +270,7 @@ export default function MusicScreen() {
               style={[styles.pill, selectedDeityId === d.id && styles.pillActive]}
             >
               <Text style={[styles.pillText, selectedDeityId === d.id && { color: '#FFFFFF' }]}>
-                {d.nameHindi}
+                {getDeityName(d, language)}
               </Text>
             </Pressable>
           ))}
@@ -265,10 +278,10 @@ export default function MusicScreen() {
 
         {selectedDeity && (
           <View style={{ marginTop: 12, gap: 8 }}>
-            <Text style={styles.trackTitle}>{selectedDeity.nameHindi} ऑडियो संग्रह</Text>
+            <Text style={styles.trackTitle}>{getDeityName(selectedDeity, language)}</Text>
             {deityAudio.length === 0 ? (
               <Text style={COMMON_STYLES.mutedText}>
-                {selectedDeity.nameHindi} के लिए ऑडियो जल्द उपलब्ध होगा।
+                {t('musicNoDeityTracks', { deity: getDeityName(selectedDeity, language) })}
               </Text>
             ) : (
               deityAudio.map((a) => (
@@ -277,7 +290,7 @@ export default function MusicScreen() {
                   onPress={() => selectTrack(a.id, true)}
                   style={styles.playlistItem}
                 >
-                  <Text style={styles.trackTitle}>{a.titleHindi}</Text>
+                  <Text style={styles.trackTitle}>{getAudioTitle(a, language)}</Text>
                   <Ionicons name="play-circle" size={24} color={COLORS.primary} />
                 </Pressable>
               ))
@@ -288,34 +301,40 @@ export default function MusicScreen() {
 
       {/* God-Wise Aarti Catalog */}
       <View style={COMMON_STYLES.card}>
-        <Text style={COMMON_STYLES.sectionTitle}>देवता-वार आरती संग्रह ({filteredAartis.length})</Text>
+        <Text style={COMMON_STYLES.sectionTitle}>
+          {t('musicAartiCatalogTitle', { count: filteredAartis.length })}
+        </Text>
         <View style={{ marginTop: 12, gap: 10 }}>
           {filteredAartis.map((entry) => {
             const linked = entry.audioId ? getAudioById(entry.audioId) : undefined;
             return (
               <View key={entry.id} style={styles.trackCard}>
-                <Text style={styles.trackTitle}>{entry.aartiTitleHindi}</Text>
-                <Text style={COMMON_STYLES.mutedText}>{entry.deityNameHindi}</Text>
+                <Text style={styles.trackTitle}>{getAartiTitle(entry, language)}</Text>
+                <Text style={COMMON_STYLES.mutedText}>{getAartiDeityName(entry, language)}</Text>
                 <Text style={[COMMON_STYLES.mutedText, { fontSize: 12 }]}>
-                  {entry.relatedNoteHindi}
+                  {getAartiNote(entry, language)}
                 </Text>
                 {linked ? (
                   <Pressable
                     onPress={() => selectTrack(linked.id, true)}
                     style={[COMMON_STYLES.primaryBtn, { marginTop: 6 }]}
                   >
-                    <Text style={COMMON_STYLES.primaryBtnText}>चलाएँ ({linked.durationLabel})</Text>
+                    <Text style={COMMON_STYLES.primaryBtnText}>
+                      {t('musicPlayWithDuration', { duration: linked.durationLabel })}
+                    </Text>
                   </Pressable>
                 ) : (
                   <View style={styles.btnRow}>
                     <View style={COMMON_STYLES.badge}>
-                      <Text style={COMMON_STYLES.badgeText}>ऑडियो जल्द उपलब्ध होगा।</Text>
+                      <Text style={COMMON_STYLES.badgeText}>
+                        {t('musicAudioUnavailableNotice')}
+                      </Text>
                     </View>
                     <Pressable
                       onPress={() => router.push(`/deities/${entry.deitySlug}`)}
                       style={COMMON_STYLES.softBtn}
                     >
-                      <Text style={styles.pillText}>देवता पृष्ठ</Text>
+                      <Text style={styles.pillText}>{t('musicDeityPageLink')}</Text>
                     </Pressable>
                   </View>
                 )}
