@@ -1,3 +1,4 @@
+import { getActiveLanguage } from '@dainikmantra/shared';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import type { AppLanguage } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -9,7 +10,7 @@ export interface AuthResult<T = void> {
   needsEmailConfirmation?: boolean;
 }
 
-function mapAuthError(message: string, language: AppLanguage = 'hi'): string {
+function mapAuthError(message: string, language: AppLanguage = getActiveLanguage()): string {
   const lower = message.toLowerCase();
   const isEn = language === 'en';
   if (lower.includes('invalid login credentials')) {
@@ -51,7 +52,7 @@ export async function registerWithEmail(payload: {
   password: string;
   language?: AppLanguage;
 }): Promise<AuthResult<{ user: User | null; session: Session | null }>> {
-  const lang: AppLanguage = payload.language ?? 'hi';
+  const lang: AppLanguage = payload.language ?? getActiveLanguage();
   const isEn = lang === 'en';
   if (!isSupabaseConfigured || !supabase) {
     return {
@@ -122,7 +123,7 @@ export async function loginWithEmail(payload: {
   password: string;
   language?: AppLanguage;
 }): Promise<AuthResult<{ user: User; session: Session }>> {
-  const lang: AppLanguage = payload.language ?? 'hi';
+  const lang: AppLanguage = payload.language ?? getActiveLanguage();
   const isEn = lang === 'en';
   if (!isSupabaseConfigured || !supabase) {
     return {
@@ -156,7 +157,7 @@ export async function loginWithEmail(payload: {
   };
 }
 
-export async function logoutUser(language: AppLanguage = 'hi'): Promise<AuthResult> {
+export async function logoutUser(language: AppLanguage = getActiveLanguage()): Promise<AuthResult> {
   const isEn = language === 'en';
   if (!isSupabaseConfigured || !supabase) {
     return {
@@ -176,7 +177,7 @@ export async function logoutUser(language: AppLanguage = 'hi'): Promise<AuthResu
 
 export async function sendPasswordResetEmail(
   email: string,
-  language: AppLanguage = 'hi'
+  language: AppLanguage = getActiveLanguage()
 ): Promise<AuthResult> {
   const isEn = language === 'en';
   if (!isSupabaseConfigured || !supabase) {
@@ -211,7 +212,7 @@ export async function sendPasswordResetEmail(
 
 export async function updateUserPassword(
   newPassword: string,
-  language: AppLanguage = 'hi'
+  language: AppLanguage = getActiveLanguage()
 ): Promise<AuthResult> {
   const isEn = language === 'en';
   if (!isSupabaseConfigured || !supabase) {

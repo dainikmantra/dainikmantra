@@ -75,7 +75,7 @@ export function FullScreenAudioPlayer() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Full Screen Bhakti Audio Player"
+      aria-label={t('a11yFullPlayer')}
       style={{
         position: 'fixed',
         inset: 0,
@@ -135,7 +135,7 @@ export function FullScreenAudioPlayer() {
               step={0.1}
               value={Math.min(audioCurrentTime, maxSeek)}
               onChange={(e) => seekMusic(Number(e.target.value))}
-              aria-label="Seek position"
+              aria-label={t('a11ySeekPosition')}
               style={{ width: '100%', accentColor: '#E58A24' }}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
@@ -151,7 +151,7 @@ export function FullScreenAudioPlayer() {
               className={`btn btn-sm ${shuffleOn ? 'btn-secondary' : 'btn-soft'}`}
               onClick={toggleShuffle}
               aria-pressed={shuffleOn}
-              title="Shuffle"
+              title={t('a11yShuffle')}
             >
               <Shuffle size={16} />
             </button>
@@ -160,7 +160,7 @@ export function FullScreenAudioPlayer() {
               type="button"
               className="btn btn-outline btn-sm"
               onClick={() => playPrevTrack()}
-              aria-label="Previous track"
+              aria-label={t('a11yPreviousTrack')}
             >
               <SkipBack size={18} />
             </button>
@@ -179,7 +179,7 @@ export function FullScreenAudioPlayer() {
               type="button"
               className="btn btn-outline btn-sm"
               onClick={() => playNextTrack()}
-              aria-label="Next track"
+              aria-label={t('a11yNextTrack')}
             >
               <SkipForward size={18} />
             </button>
@@ -188,7 +188,7 @@ export function FullScreenAudioPlayer() {
               type="button"
               className={`btn btn-sm ${repeatMode !== 'off' ? 'btn-secondary' : 'btn-soft'}`}
               onClick={cycleRepeatMode}
-              title="Repeat mode"
+              title={t('a11yRepeatMode')}
             >
               <Repeat size={16} /> {repeatMode}
             </button>
@@ -222,7 +222,7 @@ export function FullScreenAudioPlayer() {
                 step={0.05}
                 value={musicVolume}
                 onChange={(e) => setMusicVolume(Number(e.target.value))}
-                aria-label="Volume"
+                aria-label={t('a11yVolume')}
                 style={{ width: 110, accentColor: '#762C24' }}
               />
             </div>

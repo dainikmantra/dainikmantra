@@ -15,7 +15,7 @@ export function MobileBottomNav() {
   const { t } = useTranslation();
 
   return (
-    <nav className="mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
+    <nav className="mobile-bottom-nav" aria-label={t('a11yMobileNav')}>
       <div className="mobile-bottom-nav-grid">
         {MOBILE_TABS.map(({ to, key, Icon, end }) => (
           <NavLink

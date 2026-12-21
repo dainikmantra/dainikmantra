@@ -1,5 +1,6 @@
 import {
   getIstDateContext,
+  normalizeLanguage,
   type AppLanguage,
   type DemoUser,
   type JaapSessionRecord,
@@ -39,6 +40,8 @@ export interface PersistedAppState {
   version: 2;
   user: DemoUser | null;
   preferredLanguage: AppLanguage;
+  /** True when the local language choice has not yet been saved to Supabase (guest/offline choice). */
+  languagePendingSync: boolean;
   selectedRashi: RashiKey;
   favoriteSlugs: string[];
   favoriteAudioIds: string[];
@@ -59,6 +62,7 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   version: 2,
   user: null,
   preferredLanguage: 'hi',
+  languagePendingSync: false,
   selectedRashi: 'mesh',
   favoriteSlugs: ['gayatri-mantra', 'om-namah-shivaya'],
   favoriteAudioIds: [],
@@ -123,8 +127,8 @@ export function loadPersistedAppState(): { state: PersistedAppState; hadStorageE
       state: {
         version: 2,
         user: parsed.user ?? null,
-        preferredLanguage:
-          parsed.preferredLanguage === 'en' || parsed.user?.preferredLanguage === 'en' ? 'en' : 'hi',
+        preferredLanguage: normalizeLanguage(parsed.preferredLanguage ?? parsed.user?.preferredLanguage),
+        languagePendingSync: Boolean(parsed.languagePendingSync),
         selectedRashi: parsed.selectedRashi ?? 'mesh',
         favoriteSlugs: Array.isArray(parsed.favoriteSlugs)
           ? parsed.favoriteSlugs

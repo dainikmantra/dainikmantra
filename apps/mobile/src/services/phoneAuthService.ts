@@ -1,3 +1,4 @@
+import { translateActive, getActiveLanguage } from '@dainikmantra/shared';
 import type { AppLanguage } from '@dainikmantra/shared';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { humanizeBackendError } from '../lib/errorMessages';
@@ -55,7 +56,7 @@ function isSmsConfigError(rawMessage: string): boolean {
 
 export async function sendPhoneOtp(
   rawDigits: string,
-  language: AppLanguage = 'hi'
+  language: AppLanguage = getActiveLanguage()
 ): Promise<AuthResult<{ e164: string }>> {
   const isEn = language === 'en';
   const digits = sanitizeIndianPhoneDigits(rawDigits);
@@ -115,7 +116,7 @@ export async function verifyPhoneOtp(payload: {
   fullName?: string;
   language?: AppLanguage;
 }): Promise<AuthResult<{ user: User; session: Session }>> {
-  const language = payload.language ?? 'hi';
+  const language = payload.language ?? getActiveLanguage();
   const isEn = language === 'en';
   const digits = sanitizeIndianPhoneDigits(payload.digits);
   const cleanOtp = payload.token.replace(/\D/g, '');
@@ -179,11 +180,11 @@ export async function verifyPhoneOtp(payload: {
 
 export async function logoutUser(): Promise<AuthResult> {
   if (!isSupabaseConfigured || !supabase) {
-    return { ok: true, message: 'स्थानीय सत्र समाप्त किया गया।' };
+    return { ok: true, message: translateActive('logoutLocalSession') };
   }
   const { error } = await supabase.auth.signOut();
   if (error) return { ok: false, message: humanizeBackendError(error.message) };
-  return { ok: true, message: 'आप सफलतापूर्वक लॉगआउट हो गए हैं।' };
+  return { ok: true, message: translateActive('logoutSuccess') };
 }
 
 export async function getCurrentSession(): Promise<Session | null> {

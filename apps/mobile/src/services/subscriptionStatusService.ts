@@ -1,3 +1,4 @@
+import { translateActive } from '@dainikmantra/shared';
 import type {
   AuthRefundStatus,
   Database,
@@ -92,7 +93,7 @@ export async function fetchUserSubscription(
   if (!isSupabaseConfigured || !supabase) {
     return {
       subscription: buildDefaultFreeSubscription(userId, fallbackPhone),
-      error: 'बैकएंड से संपर्क नहीं हो सका।',
+      error: translateActive('subscriptionBackendUnreachable'),
     };
   }
 
@@ -118,7 +119,7 @@ export async function fetchUserSubscription(
   } catch (err) {
     return {
       subscription: null,
-      error: humanizeBackendError(err, 'सदस्यता स्थिति प्राप्त नहीं हो सकी।'),
+      error: humanizeBackendError(err, translateActive('subscriptionStatusFailed')),
     };
   }
 }

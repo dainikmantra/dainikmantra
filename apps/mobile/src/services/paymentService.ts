@@ -1,3 +1,4 @@
+import { translateActive } from '@dainikmantra/shared';
 import type { SubscriptionRecord } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -22,16 +23,14 @@ export async function initiateOneRupeeMandateTrial(): Promise<PaymentActionResul
     return {
       ok: false,
       razorpayNotConnected: true,
-      message:
-        'भुगतान सेवा अभी कनेक्टेड नहीं है। "अभी स्किप करें" चुनें या डेवलपमेंट सिमुलेशन मोड में परीक्षण करें।',
+      message: translateActive('paymentServiceNotConnected'),
     };
   }
 
   return {
     ok: false,
     razorpayNotConnected: true,
-    message:
-      'Razorpay टेस्ट मोड अभी कनेक्टेड नहीं है — ₹1 UPI AutoPay मैंडेट और वास्तविक भुगतान अभी निष्क्रिय हैं। परीक्षण के लिए कृपया डेवलपमेंट सिमुलेशन या "अभी स्किप करें" का उपयोग करें।',
+    message: translateActive('paymentMandateNotConnected'),
   };
 }
 
@@ -40,14 +39,13 @@ export async function cancelUserSubscription(): Promise<PaymentActionResult> {
     return {
       ok: false,
       razorpayNotConnected: true,
-      message: 'Razorpay बैकएंड अभी कनेक्टेड नहीं है।',
+      message: translateActive('paymentBackendNotConnected'),
     };
   }
 
   return {
     ok: false,
     razorpayNotConnected: true,
-    message:
-      'Razorpay टेस्ट मोड अभी कनेक्टेड नहीं है। डेवलपमेंट सिमुलेशन में सदस्यता रद्दीकरण का परीक्षण प्रोफ़ाइल/सदस्यता स्क्रीन से किया जा सकता है।',
+    message: translateActive('paymentCancelNotConnected'),
   };
 }

@@ -31,7 +31,7 @@ export function Header() {
           />
         </Link>
 
-        <nav className="desktop-nav" aria-label="Primary Navigation">
+        <nav className="desktop-nav" aria-label={t('a11yPrimaryNav')}>
           {HEADER_LINKS.map((item) => (
             <NavLink
               key={item.to}

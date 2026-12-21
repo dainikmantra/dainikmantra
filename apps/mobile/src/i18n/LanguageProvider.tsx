@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import {
+  setActiveLanguage,
   translate,
   type AppLanguage,
   type TranslationKey,
@@ -17,6 +18,8 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const { language, setLanguage } = useMobileState();
+  // Keep non-React services (errors, sync notices, reminders) in the selected language.
+  setActiveLanguage(language);
 
   const t = useCallback(
     (key: TranslationKey, params?: TranslationParams) => translate(language, key, params),

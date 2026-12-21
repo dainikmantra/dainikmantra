@@ -1,3 +1,4 @@
+import { getActiveLanguage } from '@dainikmantra/shared';
 import type { AppLanguage } from '@dainikmantra/shared';
 
 /**
@@ -8,7 +9,7 @@ import type { AppLanguage } from '@dainikmantra/shared';
 export function humanizeBackendError(
   err: unknown,
   fallbackMessage?: string,
-  language: AppLanguage = 'hi'
+  language: AppLanguage = getActiveLanguage()
 ): string {
   const isEn = language === 'en';
   const defaultFallback =

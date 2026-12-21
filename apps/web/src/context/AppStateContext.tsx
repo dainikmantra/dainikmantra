@@ -11,6 +11,10 @@ import {
   type RecentAudioPlay,
   type ReminderPreferences,
   type UserPlaylist,
+  setActiveLanguage,
+  translate,
+  type TranslationKey,
+  type TranslationParams,
 } from '@dainikmantra/shared';
 import { useDevotionalContent } from './ContentContext';
 import {
@@ -35,6 +39,12 @@ import {
 } from '../services/storageService';
 
 export type AudioPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'unavailable' | 'error';
+
+/** Notices are stored as translation descriptors so they re-render instantly on language change. */
+interface NoticeDescriptor {
+  key: TranslationKey;
+  params?: TranslationParams;
+}
 
 interface AppStateContextValue {
   user: DemoUser | null;
@@ -118,20 +128,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return base;
   });
   const [authLoading, setAuthLoading] = useState<boolean>(true);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<NoticeDescriptor | null>(null);
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => loadPendingJaapQueue().length);
-  const [storageWarning, setStorageWarning] = useState<string | null>(
-    initialLoad.current.hadStorageError
-      ? 'ब्राउज़र स्टोरेज पढ़ने में त्रुटि हुई; डिफ़ॉल्ट सत्र आरंभ किया गया है।'
-      : null
+  const [storageWarning, setStorageWarning] = useState<NoticeDescriptor | null>(
+    initialLoad.current.hadStorageError ? { key: 'storageReadError' } : null
   );
+  const stateRef = useRef<PersistedAppState>(state);
+  stateRef.current = state;
   const [wasSessionRestored, setWasSessionRestored] = useState<boolean>(
     initialLoad.current.state.activeJaap.count > 0 && !initialLoad.current.state.activeJaap.isCompleted
   );
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [audioStatus, setAudioStatus] = useState<AudioPlaybackStatus>('idle');
-  const [audioError, setAudioError] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<NoticeDescriptor | null>(null);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
   const [isFullPlayerOpen, setIsFullPlayerOpen] = useState(false);
@@ -145,6 +155,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const cloud = await fetchCloudUserState(userId, email, fullName);
     if (cloud.data) {
       const cloudData = cloud.data;
+      // Language precedence: an unsynced local choice (guest/offline) or a missing cloud
+      // preference keeps the local language and is pushed up; otherwise the cloud wins
+      // so a choice made on another device (Android/web) is applied here.
+      const localSnap = stateRef.current;
+      const keepLocalLanguage = localSnap.languagePendingSync || !cloudData.hasCloudLanguage;
+      const resolvedLanguage = keepLocalLanguage
+        ? localSnap.preferredLanguage
+        : cloudData.profile.preferredLanguage;
       setState((prev) => {
         const mergedHistoryMap = new Map<string, JaapSessionRecord>();
         cloudData.jaapHistory.forEach((rec) => mergedHistoryMap.set(rec.id, rec));
@@ -155,17 +173,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
         return {
           ...prev,
-          preferredLanguage: cloudData.profile.preferredLanguage,
-          user: cloudData.profile,
+          preferredLanguage: resolvedLanguage,
+          languagePendingSync: keepLocalLanguage,
+          user: { ...cloudData.profile, preferredLanguage: resolvedLanguage },
           selectedRashi: cloudData.profile.selectedRashi,
           favoriteSlugs: cloudData.favoriteSlugs,
           jaapHistory: mergedHistory,
           reminderPrefs: cloudData.reminderPrefs,
         };
       });
+      if (keepLocalLanguage) {
+        void syncProfileAndPreferences(userId, email, { preferredLanguage: resolvedLanguage }).then((res) => {
+          if (res.ok) {
+            setState((prev) =>
+              prev.preferredLanguage === resolvedLanguage ? { ...prev, languagePendingSync: false } : prev
+            );
+          }
+        });
+      }
       setSyncNotice(
         flushRes.syncedCount > 0
-          ? `ऑफ़लाइन सहेजे गए ${flushRes.syncedCount} जप सत्र सफलतापूर्वक क्लाउड से सिंक हुए।`
+          ? { key: 'syncOfflineJaapSynced', params: { count: flushRes.syncedCount } }
           : null
       );
     } else if (cloud.error) {
@@ -179,7 +207,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           selectedRashi: prev.selectedRashi,
         },
       }));
-      setSyncNotice(`क्लाउड प्रोफ़ाइल सिंक में समस्या: ${cloud.error}`);
+      setSyncNotice({ key: 'syncProfileIssue', params: { error: cloud.error } });
     }
   }, []);
 
@@ -226,7 +254,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const res = await flushPendingJaapSessions(state.user.id);
     setPendingSyncCount(res.remainingCount);
     if (res.syncedCount > 0) {
-      setSyncNotice(`ऑफ़लाइन सहेजे गए ${res.syncedCount} जप सत्र क्लाउड पर सहेजे गए।`);
+      setSyncNotice({ key: 'syncOfflineJaapSynced', params: { count: res.syncedCount } });
     }
   }, [state.user]);
 
@@ -241,7 +269,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const ok = savePersistedAppState(state);
     if (!ok) {
-      setStorageWarning('स्थानीय स्टोरेज में डेटा सहेजा नहीं जा सका।');
+      setStorageWarning({ key: 'storageWriteError' });
     }
   }, [state]);
 
@@ -277,7 +305,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         audio.removeAttribute('src');
         audio.load();
         setAudioStatus('unavailable');
-        setAudioError('ऑडियो जल्द उपलब्ध होगा।');
+        setAudioError({ key: 'audioComingSoon' });
         setAudioCurrentTime(0);
         setAudioDuration(0);
         return;
@@ -313,7 +341,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
       } catch {
         setAudioStatus('error');
-        setAudioError('ऑडियो फाइल चलाने में त्रुटि हुई। कृपया फाइल की उपलब्धता या ब्राउज़र अनुमति जाँचें।');
+        setAudioError({ key: 'audioPlayError' });
       }
     },
     [musicVolume, playbackRate, recordRecentPlay, getAudioById]
@@ -348,7 +376,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
     const handleError = () => {
       setAudioStatus('error');
-      setAudioError('ऑडियो फाइल लोड नहीं हो सकी (Missing or unsupported audio file).');
+      setAudioError({ key: 'audioFileLoadFailed' });
     };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
@@ -373,7 +401,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (!track) {
         if (audioRef.current) audioRef.current.pause();
         setAudioStatus('unavailable');
-        setAudioError('ऑडियो जल्द उपलब्ध होगा।');
+        setAudioError({ key: 'audioComingSoon' });
         return;
       }
 
@@ -460,7 +488,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const audio = audioRef.current;
     if (!track || !audio) {
       setAudioStatus('unavailable');
-      setAudioError('ऑडियो जल्द उपलब्ध होगा।');
+      setAudioError({ key: 'audioComingSoon' });
       return;
     }
 
@@ -529,12 +557,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const downloadAudioTrack = useCallback(async (item: AudioItem): Promise<{ ok: boolean; message: string }> => {
     const resolvedDownloadUrl = resolveMediaUrl(item.filePath);
     if (!item.downloadPermitted || item.availabilityStatus !== 'AVAILABLE' || !resolvedDownloadUrl) {
-      return { ok: false, message: 'इस ऑडियो फाइल को डाउनलोड करने की अनुमति नहीं है या फाइल उपलब्ध नहीं है।' };
+      return { ok: false, message: translate(stateRef.current.preferredLanguage, 'downloadNotPermitted') };
     }
     try {
       const response = await fetch(resolvedDownloadUrl);
       if (!response.ok) {
-        return { ok: false, message: `डाउनलोड विफल (HTTP ${response.status})। फाइल उपलब्ध नहीं है।` };
+        return {
+          ok: false,
+          message: translate(stateRef.current.preferredLanguage, 'downloadHttpFailed', { status: response.status }),
+        };
       }
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
@@ -545,9 +576,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-      return { ok: true, message: `"${item.downloadFilename}" सफलतापूर्वक डाउनलोड हो गया।` };
+      return {
+        ok: true,
+        message: translate(stateRef.current.preferredLanguage, 'downloadSuccess', { file: item.downloadFilename }),
+      };
     } catch {
-      return { ok: false, message: 'ऑडियो डाउनलोड करने में नेटवर्क त्रुटि हुई। कृपया पुनः प्रयास करें।' };
+      return { ok: false, message: translate(stateRef.current.preferredLanguage, 'downloadNetworkError') };
     }
   }, []);
 
@@ -618,9 +652,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       preferredLanguage?: AppLanguage;
       selectedRashi?: RashiKey;
     }) => {
+      const languageChanged = prefs.preferredLanguage !== undefined;
       setState((prev) => ({
         ...prev,
         preferredLanguage: prefs.preferredLanguage ?? prev.preferredLanguage,
+        // Marked pending until Supabase confirms; guests keep it pending so it is pushed on login.
+        languagePendingSync: languageChanged ? true : prev.languagePendingSync,
         selectedRashi: prefs.selectedRashi ?? prev.selectedRashi,
         user: prev.user
           ? {
@@ -633,8 +670,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }));
       if (state.user) {
         void syncProfileAndPreferences(state.user.id, state.user.email, prefs).then((res) => {
-          if (!res.ok && res.error) setSyncNotice(`प्राथमिकता सिंक त्रुटि: ${res.error}`);
-          else setSyncNotice(null);
+          if (!res.ok && res.error) {
+            setSyncNotice({ key: 'syncPreferenceError', params: { error: res.error } });
+            return;
+          }
+          setSyncNotice(null);
+          if (res.ok && languageChanged) {
+            setState((prev) =>
+              prev.preferredLanguage === prefs.preferredLanguage ? { ...prev, languagePendingSync: false } : prev
+            );
+          }
         });
       }
     },
@@ -643,6 +688,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const setLanguage = useCallback(
     (language: AppLanguage) => {
+      setActiveLanguage(language);
       updatePreferences({ preferredLanguage: language });
     },
     [updatePreferences]
@@ -673,7 +719,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }));
       if (state.user) {
         void syncFavouriteMantra(state.user.id, slug, !exists).then((res) => {
-          if (!res.ok && res.error) setSyncNotice(`पसंदीदा मंत्र सिंक त्रुटि: ${res.error}`);
+          if (!res.ok && res.error) setSyncNotice({ key: 'syncFavouriteError', params: { error: res.error } });
         });
       }
     },
@@ -823,7 +869,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         void syncJaapSessionToCloud(state.user.id, completedRecord).then((res) => {
           setPendingSyncCount(loadPendingJaapQueue().length);
           if (!res.ok && res.error) {
-            setSyncNotice(`जप सत्र ऑफ़लाइन कतार में सुरक्षित है: ${res.error}`);
+            setSyncNotice({ key: 'syncJaapQueued', params: { error: res.error } });
           } else {
             setSyncNotice(null);
           }
@@ -957,7 +1003,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       value={{
         user: state.user,
         authLoading,
-        syncNotice,
+        syncNotice: syncNotice ? translate(state.preferredLanguage, syncNotice.key, syncNotice.params) : null,
         pendingSyncCount,
         language: state.preferredLanguage,
         selectedRashi: state.selectedRashi,
@@ -969,11 +1015,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         activeJaap: state.activeJaap,
         wasSessionRestored,
         vibrationEnabled: state.vibrationEnabled,
-        storageWarning,
+        storageWarning: storageWarning
+          ? translate(state.preferredLanguage, storageWarning.key, storageWarning.params)
+          : null,
         activeTrackId,
         activeAudioItem,
         audioStatus,
-        audioError,
+        audioError: audioError ? translate(state.preferredLanguage, audioError.key, audioError.params) : null,
         audioCurrentTime,
         audioDuration,
         musicVolume,

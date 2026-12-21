@@ -25,6 +25,7 @@ import {
   type RashiKey,
   type WeekdayKey,
   type WordMeaning,
+  translateActive,
 } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { humanizeBackendError } from '../lib/errorMessages';
@@ -364,7 +365,7 @@ export async function fetchDevotionalContentBundle(): Promise<DevotionalContentB
     return freshBundle;
   } catch (err) {
     const cached = await loadContentCache<DevotionalContentBundle>();
-    const friendly = humanizeBackendError(err, 'इंटरनेट अनुपलब्ध — स्थानीय भक्ति संग्रह सक्रिय है।');
+    const friendly = humanizeBackendError(err, translateActive('contentOfflineActive'));
     if (cached) {
       return {
         ...cached,
@@ -457,7 +458,7 @@ export async function fetchRashifalByDateIst(dateIst: string): Promise<{
       record: null,
       availableDates: [],
       source: 'fallback',
-      errorMessage: humanizeBackendError(err, 'राशिफल लोड नहीं हो सका। पारंपरिक डेमो राशिफल दिखाया जा रहा है।'),
+      errorMessage: humanizeBackendError(err, translateActive('rashifalLoadFallback')),
     };
   }
 }

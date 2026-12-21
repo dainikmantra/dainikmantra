@@ -43,6 +43,10 @@ const {
   SPECIAL_OCCASION_SCHEDULES,
   SUPPORTED_LANGUAGES,
   translate,
+  translateActive,
+  setActiveLanguage,
+  getActiveLanguage,
+  normalizeLanguage,
   translations,
   VERIFIED_MANTRAS,
   WEEKDAYS,
@@ -413,4 +417,24 @@ test('Bilingual i18n dictionary maintains Hindi/English key parity and interpola
   assert.equal(getRashiName(RASHIFAL_LIST[0], 'en'), RASHIFAL_LIST[0].nameEnglish);
   assert.equal(formatSubscriptionStatus('trial', 'en'), '2-Day Free Trial Active');
   assert.equal(formatSubscriptionStatus('active', 'hi'), 'सक्रिय प्रीमियम');
+});
+
+test('Active UI language drives service-level messages and normalizes stored values', () => {
+  assert.equal(getActiveLanguage(), 'hi', 'Hindi must be the default language');
+  assert.equal(translateActive('audioComingSoon'), translations.hi.audioComingSoon);
+  setActiveLanguage('en');
+  assert.equal(getActiveLanguage(), 'en');
+  assert.equal(translateActive('reminderSavedAt', { time: '06:30' }), 'Daily reminder saved for 06:30.');
+  assert.equal(translateActive('rawMessage', { message: 'x' }), 'x');
+  setActiveLanguage('hi');
+  assert.equal(translateActive('reminderSavedAt', { time: '06:30' }), 'दैनिक रिमाइंडर 06:30 बजे के लिए सहेजा गया।');
+  assert.equal(normalizeLanguage('en'), 'en');
+  assert.equal(normalizeLanguage('hi'), 'hi');
+  assert.equal(normalizeLanguage(undefined), 'hi');
+  assert.equal(normalizeLanguage('fr'), 'hi');
+  // Interpolated templates must never leak raw {{tokens}} once params are supplied
+  for (const lang of ['hi', 'en']) {
+    assert.ok(!translate(lang, 'downloadHttpFailed', { status: 404 }).includes('{{'));
+    assert.ok(!translate(lang, 'syncOfflineJaapSynced', { count: 2 }).includes('{{'));
+  }
 });
