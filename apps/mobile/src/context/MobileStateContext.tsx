@@ -217,7 +217,10 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
 
   const activeTrackId = state.musicPrefs.activeTrackId;
   const activeAudioItem = getAudioById(activeTrackId) ?? audioTracks[0];
-  const initialSource = resolveMobileAudioSource(activeAudioItem?.filePath);
+  // expo-audio re-creates (and releases) the player whenever the hook's source changes, which
+  // would stop playback right after a track switch. Freeze the initial source; switching is done
+  // with player.replace() in selectTrack/toggleMusicPlay.
+  const [initialSource] = useState(() => resolveMobileAudioSource(activeAudioItem?.filePath));
   const player = useAudioPlayer(initialSource, { updateInterval: 400, keepAudioSessionActive: true });
   const playerStatus = useAudioPlayerStatus(player);
 
@@ -693,7 +696,8 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
 
   const logoutSession = useCallback(async () => {
     await logoutUser();
-    setState((prev) => ({ ...prev, user: null }));
+    // Do not leave the previous account's private data visible on a shared device.
+    setState((prev) => ({ ...prev, user: null, favoriteSlugs: [], jaapHistory: [] }));
     setRealSubscription(null);
     setHasSkippedPaywall(false);
     if (devSimEnabled) {
@@ -744,6 +748,10 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
           { email: currentUser.email, phoneNumber: currentUser.phoneNumber },
           prefs
         ).then((res) => {
+          if (!res.ok && res.error) {
+            setSyncNotice({ key: 'syncPreferenceError', params: { error: res.error } });
+            return;
+          }
           if (res.ok && languageChanged) {
             setState((prev) =>
               prev.preferredLanguage === prefs.preferredLanguage
@@ -790,21 +798,23 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     [state.user]
   );
 
-  const toggleFavorite = useCallback(
-    (slug: string) => {
-      const exists = state.favoriteSlugs.includes(slug);
-      setState((prev) => ({
-        ...prev,
-        favoriteSlugs: exists
-          ? prev.favoriteSlugs.filter((item) => item !== slug)
-          : [...prev.favoriteSlugs, slug],
-      }));
-      if (state.user) {
-        void syncFavouriteMantra(state.user.id, slug, !exists);
-      }
-    },
-    [state.favoriteSlugs, state.user]
-  );
+  const toggleFavorite = useCallback((slug: string) => {
+    // Read the latest state (not a render-time closure) so rapid taps never lose an update.
+    const snap = stateRef.current;
+    const exists = snap.favoriteSlugs.includes(slug);
+    const nextFavorites = exists
+      ? snap.favoriteSlugs.filter((item) => item !== slug)
+      : [...snap.favoriteSlugs, slug];
+    stateRef.current = { ...snap, favoriteSlugs: nextFavorites };
+    setState((prev) => ({ ...prev, favoriteSlugs: nextFavorites }));
+    if (snap.user) {
+      void syncFavouriteMantra(snap.user.id, slug, !exists).then((res) => {
+        if (!res.ok && res.error) {
+          setSyncNotice({ key: 'syncFavouriteError', params: { error: res.error } });
+        }
+      });
+    }
+  }, []);
 
   // Jaap counter operations
   const computeTotalElapsed = (jaap: ActiveJaapState, nowMs: number): number => {
@@ -874,7 +884,8 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       if (nowMs - lastTapAtRef.current < DEBOUNCE_MS) return false;
       lastTapAtRef.current = nowMs;
       const snap = stateRef.current;
-      if (snap.activeJaap.isPaused) return false;
+      // A completed round must not keep counting (109/108) or create duplicate completed records.
+      if (snap.activeJaap.isPaused || snap.activeJaap.isCompleted) return false;
 
       const { isoDateIst } = getIstDateContext(new Date(nowMs));
       const willComplete = snap.activeJaap.count + 1 === snap.activeJaap.target;
@@ -907,7 +918,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       }
 
       setState((prev) => {
-        if (prev.activeJaap.isPaused) return prev;
+        if (prev.activeJaap.isPaused || prev.activeJaap.isCompleted) return prev;
         const startedAtMs = prev.activeJaap.startedAtMs ?? nowMs;
         const lastResumedAtMs = prev.activeJaap.lastResumedAtMs ?? nowMs;
         const nextCount = prev.activeJaap.count + 1;
@@ -956,6 +967,8 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
 
   const undoJaap = useCallback(() => {
     setState((prev) => {
+      // A completed round is already recorded (and synced); start a fresh round instead.
+      if (prev.activeJaap.isCompleted) return prev;
       const nextCount = Math.max(0, prev.activeJaap.count - 1);
       return {
         ...prev,

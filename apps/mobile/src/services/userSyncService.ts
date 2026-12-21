@@ -234,7 +234,7 @@ export async function syncJaapSessionToCloud(
   session: JaapSessionRecord
 ): Promise<{ ok: boolean; error: string | null }> {
   if (!isSupabaseConfigured || !supabase) {
-    await enqueuePendingJaapSession(session);
+    await enqueuePendingJaapSession(session, userId);
     return { ok: false, error: translateActive('syncOfflineModeQueued') };
   }
 
@@ -263,12 +263,12 @@ export async function syncJaapSessionToCloud(
     );
 
     if (error) {
-      await enqueuePendingJaapSession(session);
+      await enqueuePendingJaapSession(session, userId);
       return { ok: false, error: translateActive('syncJaapOfflineQueued') };
     }
     return { ok: true, error: null };
   } catch (err) {
-    await enqueuePendingJaapSession(session);
+    await enqueuePendingJaapSession(session, userId);
     return {
       ok: false,
       error: humanizeBackendError(err, translateActive('syncJaapOfflineQueued')),
@@ -288,6 +288,11 @@ export async function flushPendingJaapSessions(
   let syncedCount = 0;
 
   for (const item of queue) {
+    // Never upload another account's offline sessions (shared device, logout/login).
+    if (item.ownerUserId && item.ownerUserId !== userId) {
+      remaining.push(item);
+      continue;
+    }
     const { data: mantraRow } = await supabase
       .from('mantras')
       .select('id, deity_id')

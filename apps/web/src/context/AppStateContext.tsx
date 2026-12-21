@@ -638,7 +638,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // Auth & Profile helpers
   const logoutSession = useCallback(async () => {
     await logoutUser();
-    setState((prev) => ({ ...prev, user: null }));
+    // Do not leave the previous account's private data visible on a shared device.
+    setState((prev) => ({ ...prev, user: null, favoriteSlugs: [], jaapHistory: [] }));
     setSyncNotice(null);
   }, []);
 
@@ -801,7 +802,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
       lastTapAtRef.current = nowMs;
 
-      if (state.activeJaap.isPaused) {
+      // A completed round must not keep counting (109/108) or create duplicate completed records.
+      if (state.activeJaap.isPaused || state.activeJaap.isCompleted) {
         return false;
       }
 
@@ -839,7 +841,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
 
       setState((prev) => {
-        if (prev.activeJaap.isPaused) return prev;
+        if (prev.activeJaap.isPaused || prev.activeJaap.isCompleted) return prev;
         const startedAtMs = prev.activeJaap.startedAtMs ?? nowMs;
         const lastResumedAtMs = prev.activeJaap.lastResumedAtMs ?? nowMs;
         const nextCount = prev.activeJaap.count + 1;
@@ -884,6 +886,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const undoJaap = useCallback(() => {
     setState((prev) => {
+      // A completed round is already recorded (and synced); start a fresh round instead.
+      if (prev.activeJaap.isCompleted) return prev;
       const nextCount = Math.max(0, prev.activeJaap.count - 1);
       return {
         ...prev,

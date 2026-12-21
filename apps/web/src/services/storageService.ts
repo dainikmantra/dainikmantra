@@ -64,17 +64,10 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   preferredLanguage: 'hi',
   languagePendingSync: false,
   selectedRashi: 'mesh',
-  favoriteSlugs: ['gayatri-mantra', 'om-namah-shivaya'],
+  favoriteSlugs: [],
   favoriteAudioIds: [],
   recentAudioPlays: [],
-  userPlaylists: [
-    {
-      id: 'pl-morning',
-      name: 'प्रातःकालीन साधना (Morning Sadhana)',
-      audioIds: ['aud-med-tanpura', 'aud-tmp-bell'],
-      createdAt: '2026-12-16',
-    },
-  ],
+  userPlaylists: [],
   jaapHistory: [],
   activeJaap: {
     mantraSlug: 'om-namah-shivaya',

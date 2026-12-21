@@ -69,17 +69,10 @@ export const DEFAULT_MOBILE_STATE: MobilePersistedState = {
   preferredLanguage: 'hi',
   languagePendingSync: false,
   selectedRashi: 'mesh',
-  favoriteSlugs: ['gayatri-mantra', 'om-namah-shivaya'],
+  favoriteSlugs: [],
   favoriteAudioIds: [],
   recentAudioPlays: [],
-  userPlaylists: [
-    {
-      id: 'pl-morning',
-      name: 'प्रातःकालीन साधना (Morning Sadhana)',
-      audioIds: ['aud-med-tanpura', 'aud-tmp-bell'],
-      createdAt: getIstDateContext().isoDateIst,
-    },
-  ],
+  userPlaylists: [],
   jaapHistory: [],
   activeJaap: {
     mantraSlug: 'om-namah-shivaya',
@@ -193,10 +186,13 @@ export async function savePendingJaapQueue(queue: JaapSessionRecord[]): Promise<
   }
 }
 
-export async function enqueuePendingJaapSession(session: JaapSessionRecord): Promise<void> {
+export async function enqueuePendingJaapSession(
+  session: JaapSessionRecord,
+  ownerUserId: string
+): Promise<void> {
   const existing = await loadPendingJaapQueue();
   const filtered = existing.filter((item) => item.id !== session.id);
-  await savePendingJaapQueue([session, ...filtered].slice(0, 60));
+  await savePendingJaapQueue([{ ...session, ownerUserId }, ...filtered].slice(0, 60));
 }
 
 export async function saveContentCache<T>(bundle: T): Promise<void> {

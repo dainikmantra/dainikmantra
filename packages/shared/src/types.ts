@@ -262,6 +262,8 @@ export interface JaapSessionRecord {
   durationSeconds: number;
   dateIst: string;
   updatedAt: string;
+  /** Set on offline-queued sessions so they are only ever uploaded to their owner's account. */
+  ownerUserId?: string;
 }
 
 export interface ReminderPreferences {
