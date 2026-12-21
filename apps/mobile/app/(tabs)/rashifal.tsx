@@ -175,13 +175,22 @@ export default function RashifalScreen() {
           <View style={COMMON_STYLES.cardHighlight}>
             <View style={COMMON_STYLES.badge}>
               <Text style={COMMON_STYLES.badgeText}>
-                {result.record.dateIst} IST • {result.record.isDemoContent ? 'Demo / Traditional Guidance' : 'Published'}
+                {result.record.dateIst} IST •{' '}
+                {result.record.isDemoContent ? t('rashifalDemoTag') : t('rashifalPublishedTag')}
               </Text>
             </View>
             <Text style={[COMMON_STYLES.sectionTitle, { marginTop: 10, fontSize: 22 }]}>
               {result.item.symbol} {result.item.nameHindi} ({result.item.nameEnglish})
             </Text>
             <Text style={COMMON_STYLES.mutedText}>{result.item.elementHindi}</Text>
+            {result.record.isDemoContent && (
+              <Text
+                style={[COMMON_STYLES.mutedText, { marginTop: 8, fontWeight: '600', color: COLORS.secondary }]}
+                accessibilityRole="alert"
+              >
+                {t('rashifalDemoBanner')}
+              </Text>
+            )}
 
             <Text style={[COMMON_STYLES.bodyText, { marginTop: 12 }]}>
               {getRashiOverview(result.item, language)}

@@ -23,7 +23,9 @@ export function AuthPage() {
   const { user } = useAppState();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const nextPath = searchParams.get('next') || '/profile';
+  // Only allow same-site relative paths ("/x"), never "//host" or "/\host" or absolute URLs.
+  const rawNext = searchParams.get('next') ?? '';
+  const nextPath = /^\/(?![/\\])/.test(rawNext) ? rawNext : '/profile';
 
   useEffect(() => {
     if (user) {

@@ -258,6 +258,15 @@ export function RashifalPage() {
                   </div>
                 </div>
               </div>
+              {result.record.isDemoContent && (
+                <p
+                  role="note"
+                  className="font-hindi"
+                  style={{ margin: '12px 0 0', fontWeight: 600, color: 'var(--color-secondary)' }}
+                >
+                  {t('rashifalDemoBanner')}
+                </p>
+              )}
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <span className="badge">

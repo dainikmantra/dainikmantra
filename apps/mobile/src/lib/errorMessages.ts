@@ -1,4 +1,4 @@
-import { getActiveLanguage } from '@dainikmantra/shared';
+import { getActiveLanguage, translate } from '@dainikmantra/shared';
 import type { AppLanguage } from '@dainikmantra/shared';
 
 /**
@@ -79,9 +79,7 @@ export function humanizeBackendError(
     lower.includes('phone signups are disabled') ||
     lower.includes('phone logins are disabled')
   ) {
-    return isEn
-      ? 'Live SMS provider is not configured yet. Please use Supabase Test Phone Numbers or the Development Simulation panel.'
-      : 'लाइव SMS प्रदाता अभी कॉन्फ़िगर नहीं है। टेस्टिंग के लिए Supabase Test Phone Numbers या डेवलपमेंट सिमुलेशन मोड का उपयोग करें।';
+    return translate(language, 'phoneAuthSmsBlocked');
   }
 
   if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('over_sms_send_rate_limit')) {
