@@ -4,6 +4,8 @@ import {
   type JaapSessionRecord,
   type RashiKey,
   type ReminderPreferences,
+  translateActive,
+  normalizeLanguage,
 } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { humanizeBackendError } from '../lib/errorMessages';
@@ -18,6 +20,8 @@ export interface CloudUserState {
   favoriteSlugs: string[];
   jaapHistory: JaapSessionRecord[];
   reminderPrefs: ReminderPreferences;
+  /** True when Supabase holds an explicit user_preferences language row for this user. */
+  hasCloudLanguage: boolean;
 }
 
 export async function fetchCloudUserState(
@@ -27,7 +31,7 @@ export async function fetchCloudUserState(
   fallbackName: string
 ): Promise<{ data: CloudUserState | null; error: string | null }> {
   if (!isSupabaseConfigured || !supabase) {
-    return { data: null, error: 'Supabase कॉन्फ़िगर नहीं है।' };
+    return { data: null, error: translateActive('syncSupabaseNotConfigured') };
   }
 
   try {
@@ -54,10 +58,10 @@ export async function fetchCloudUserState(
     const prefsRow = prefsRes.data;
 
     const selectedRashi = (prefsRow?.selected_rashi ?? 'mesh') as RashiKey;
-    const preferredLanguage =
-      (prefsRow?.preferred_language ?? profileRow?.preferred_language ?? 'hi') === 'en'
-        ? 'en'
-        : 'hi';
+    const preferredLanguage = normalizeLanguage(
+      prefsRow?.preferred_language ?? profileRow?.preferred_language
+    );
+    const hasCloudLanguage = Boolean(prefsRow?.preferred_language);
 
     const favoriteSlugs: string[] = [];
     for (const row of favRes.data ?? []) {
@@ -89,6 +93,7 @@ export async function fetchCloudUserState(
           preferredLanguage,
           selectedRashi,
         },
+        hasCloudLanguage,
         favoriteSlugs,
         jaapHistory,
         reminderPrefs: {
@@ -103,7 +108,7 @@ export async function fetchCloudUserState(
   } catch (err) {
     return {
       data: null,
-      error: humanizeBackendError(err, 'प्रोफ़ाइल लोड नहीं हो सकी। स्थानीय डेटा सक्रिय है।'),
+      error: humanizeBackendError(err, translateActive('syncProfileLoadFailed')),
     };
   }
 }
@@ -121,7 +126,7 @@ export async function syncProfileAndPreferences(
   }
 ): Promise<{ ok: boolean; error: string | null }> {
   if (!isSupabaseConfigured || !supabase) {
-    return { ok: false, error: 'Supabase कॉन्फ़िगर नहीं है।' };
+    return { ok: false, error: translateActive('syncSupabaseNotConfigured') };
   }
 
   try {
@@ -179,7 +184,7 @@ export async function syncProfileAndPreferences(
     if (prefErr) return { ok: false, error: humanizeBackendError(prefErr.message) };
     return { ok: true, error: null };
   } catch (err) {
-    return { ok: false, error: humanizeBackendError(err, 'प्राथमिकता सिंक नहीं हो सकी।') };
+    return { ok: false, error: humanizeBackendError(err, translateActive('syncPreferenceFailed')) };
   }
 }
 
@@ -189,7 +194,7 @@ export async function syncFavouriteMantra(
   shouldBeFavorite: boolean
 ): Promise<{ ok: boolean; error: string | null }> {
   if (!isSupabaseConfigured || !supabase) {
-    return { ok: false, error: 'Supabase कॉन्फ़िगर नहीं है।' };
+    return { ok: false, error: translateActive('syncSupabaseNotConfigured') };
   }
   try {
     const { data: mantraRow, error: lookupErr } = await supabase
@@ -200,7 +205,7 @@ export async function syncFavouriteMantra(
     if (lookupErr || !mantraRow) {
       return {
         ok: false,
-        error: lookupErr ? humanizeBackendError(lookupErr.message) : 'मंत्र डेटाबेस में नहीं मिला।',
+        error: lookupErr ? humanizeBackendError(lookupErr.message) : translateActive('syncMantraNotFound'),
       };
     }
     if (shouldBeFavorite) {
@@ -220,7 +225,7 @@ export async function syncFavouriteMantra(
       return { ok: !error, error: error ? humanizeBackendError(error.message) : null };
     }
   } catch (err) {
-    return { ok: false, error: humanizeBackendError(err, 'पसंदीदा मंत्र सहेजने में अस्थायी समस्या हुई।') };
+    return { ok: false, error: humanizeBackendError(err, translateActive('syncFavouriteFailed')) };
   }
 }
 
@@ -230,7 +235,7 @@ export async function syncJaapSessionToCloud(
 ): Promise<{ ok: boolean; error: string | null }> {
   if (!isSupabaseConfigured || !supabase) {
     await enqueuePendingJaapSession(session);
-    return { ok: false, error: 'ऑफ़लाइन मोड — सत्र स्थानीय कतार में सुरक्षित है।' };
+    return { ok: false, error: translateActive('syncOfflineModeQueued') };
   }
 
   try {
@@ -259,14 +264,14 @@ export async function syncJaapSessionToCloud(
 
     if (error) {
       await enqueuePendingJaapSession(session);
-      return { ok: false, error: 'ऑफ़लाइन — जप सत्र स्थानीय कतार में सुरक्षित है।' };
+      return { ok: false, error: translateActive('syncJaapOfflineQueued') };
     }
     return { ok: true, error: null };
   } catch (err) {
     await enqueuePendingJaapSession(session);
     return {
       ok: false,
-      error: humanizeBackendError(err, 'ऑफ़लाइन — जप सत्र स्थानीय कतार में सुरक्षित है।'),
+      error: humanizeBackendError(err, translateActive('syncJaapOfflineQueued')),
     };
   }
 }

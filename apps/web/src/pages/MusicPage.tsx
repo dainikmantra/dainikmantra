@@ -290,7 +290,7 @@ export function MusicPage() {
                   step={0.1}
                   value={Math.min(audioCurrentTime, maxSeek)}
                   onChange={(e) => seekMusic(Number(e.target.value))}
-                  aria-label="Seek audio position"
+                  aria-label={t('a11ySeekPosition')}
                   style={{ width: '100%', accentColor: '#E58A24' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
@@ -316,7 +316,7 @@ export function MusicPage() {
                   step={0.05}
                   value={musicVolume}
                   onChange={(e) => setMusicVolume(Number(e.target.value))}
-                  aria-label="Volume"
+                  aria-label={t('a11yVolume')}
                   style={{ width: 110, accentColor: '#762C24' }}
                 />
               </div>
@@ -796,7 +796,7 @@ export function MusicPage() {
                           <button
                             type="button"
                             onClick={() => removeAudioFromPlaylist(pl.id, aid)}
-                            aria-label="Remove from playlist"
+                            aria-label={t('a11yRemoveFromPlaylist')}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}
                           >
                             <Trash2 size={14} />

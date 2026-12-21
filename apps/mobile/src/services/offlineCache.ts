@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getIstDateContext,
+  normalizeLanguage,
   type AppLanguage,
   type AuthRefundStatus,
   type DemoUser,
@@ -37,6 +38,8 @@ export interface MobilePersistedState {
   version: 1;
   user: DemoUser | null;
   preferredLanguage: AppLanguage;
+  /** True when the local language choice has not yet been saved to Supabase (guest/offline choice). */
+  languagePendingSync: boolean;
   selectedRashi: RashiKey;
   favoriteSlugs: string[];
   favoriteAudioIds: string[];
@@ -64,6 +67,7 @@ export const DEFAULT_MOBILE_STATE: MobilePersistedState = {
   version: 1,
   user: null,
   preferredLanguage: 'hi',
+  languagePendingSync: false,
   selectedRashi: 'mesh',
   favoriteSlugs: ['gayatri-mantra', 'om-namah-shivaya'],
   favoriteAudioIds: [],
@@ -127,8 +131,8 @@ export async function loadMobileState(): Promise<MobilePersistedState> {
     return {
       version: 1,
       user: parsed.user ?? null,
-      preferredLanguage:
-        parsed.preferredLanguage === 'en' || parsed.user?.preferredLanguage === 'en' ? 'en' : 'hi',
+      preferredLanguage: normalizeLanguage(parsed.preferredLanguage ?? parsed.user?.preferredLanguage),
+      languagePendingSync: Boolean(parsed.languagePendingSync),
       selectedRashi: parsed.selectedRashi ?? 'mesh',
       favoriteSlugs: Array.isArray(parsed.favoriteSlugs)
         ? parsed.favoriteSlugs

@@ -25,6 +25,7 @@ import {
   type RashiKey,
   type WeekdayKey,
   type WordMeaning,
+  translateActive,
 } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -288,7 +289,7 @@ export async function fetchDevotionalContentBundle(): Promise<DevotionalContentB
       darshanRes.error;
 
     if (firstError) {
-      return buildStaticFallbackBundle(`डेटा लोड करने में समस्या: ${firstError.message}`);
+      return buildStaticFallbackBundle(translateActive('contentLoadIssue', { error: firstError.message }));
     }
 
     const deityRows = deitiesRes.data ?? [];
@@ -351,8 +352,8 @@ export async function fetchDevotionalContentBundle(): Promise<DevotionalContentB
       errorMessage: null,
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'नेटवर्क त्रुटि';
-    return buildStaticFallbackBundle(`सर्वर से संपर्क नहीं हो सका (${msg}) — ऑफ़लाइन संग्रह सक्रिय है।`);
+    const msg = err instanceof Error ? err.message : translateActive('networkErrorGeneric');
+    return buildStaticFallbackBundle(translateActive('contentServerUnreachable', { error: msg }));
   }
 }
 
@@ -433,7 +434,7 @@ export async function fetchMantrasPaginated(params: {
       items: [],
       totalCount: 0,
       source: 'fallback',
-      errorMessage: err instanceof Error ? err.message : 'अज्ञात त्रुटि',
+      errorMessage: err instanceof Error ? err.message : translateActive('unknownErrorGeneric'),
     };
   }
 }
@@ -533,7 +534,7 @@ export async function fetchRashifalByDateIst(
       record: null,
       availableDates: [],
       source: 'fallback',
-      errorMessage: err instanceof Error ? err.message : 'राशिफल लोड त्रुटि',
+      errorMessage: err instanceof Error ? err.message : translateActive('rashifalLoadError'),
     };
   }
 }

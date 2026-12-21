@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { useTranslation } from '../i18n';
 import { COLORS } from '../lib/theme';
 
 interface CircularProgressSvgProps {
@@ -14,6 +15,7 @@ export function CircularProgressSvg({
   target,
   size = 200,
 }: CircularProgressSvgProps) {
+  const { t } = useTranslation();
   const strokeWidth = 10;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -47,7 +49,7 @@ export function CircularProgressSvg({
       </Svg>
       <View style={styles.center}>
         <Text style={styles.countText}>{current}</Text>
-        <Text style={styles.targetText}>/ {target} जप</Text>
+        <Text style={styles.targetText}>/ {target} {t('jaapCountSuffix')}</Text>
       </View>
     </View>
   );

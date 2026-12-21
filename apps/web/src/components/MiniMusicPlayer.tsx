@@ -25,7 +25,7 @@ export function MiniMusicPlayer() {
       <FullScreenAudioPlayer />
       {isVisible && activeAudioItem && (
         <aside
-          aria-label="Active Devotional Music Mini Player"
+          aria-label={t('a11yMiniPlayer')}
           className="mini-music-player"
         >
           <div className="container mini-music-inner">

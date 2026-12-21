@@ -1,3 +1,4 @@
+import { translateActive } from '@dainikmantra/shared';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { ReminderPreferences } from '@dainikmantra/shared';
@@ -15,7 +16,7 @@ Notifications.setNotificationHandler({
 export async function ensureAndroidNotificationChannel(): Promise<void> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('daily-sadhana', {
-      name: 'दैनिक पूजा एवं मंत्र स्मरण',
+      name: translateActive('reminderChannelName'),
       importance: Notifications.AndroidImportance.DEFAULT,
       sound: 'default',
     });
@@ -45,14 +46,14 @@ export async function syncDailyReminderSchedules(
   await Notifications.cancelAllScheduledNotificationsAsync();
 
   if (!prefs.dailyPoojaEnabled && !prefs.dailyMantraEnabled) {
-    return { ok: true, message: 'दैनिक रिमाइंडर बंद कर दिए गए हैं।' };
+    return { ok: true, message: translateActive('remindersDisabled') };
   }
 
   const perms = await Notifications.getPermissionsAsync();
   if (!perms.granted) {
     return {
       ok: false,
-      message: 'सूचना अनुमति प्राप्त नहीं हुई; बिना अनुमति के रिमाइंडर नहीं चलाया जाएगा।',
+      message: translateActive('reminderPermissionDenied'),
     };
   }
 
@@ -65,8 +66,8 @@ export async function syncDailyReminderSchedules(
   if (prefs.dailyPoojaEnabled) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'दैनिक पूजा का समय • DainikMantra',
-        body: 'आज के आराध्य देव के दर्शन करें और सरल दैनिक पूजा विधि देखें।',
+        title: translateActive('reminderPoojaTitle'),
+        body: translateActive('reminderPoojaBody'),
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -80,8 +81,8 @@ export async function syncDailyReminderSchedules(
   if (prefs.dailyMantraEnabled) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'मंत्र जप स्मरण • हर दिन, हर मंत्र, हर आस्था',
-        body: 'शांत मन से आज के मंत्र का 11, 21 या 108 बार जप करें।',
+        title: translateActive('reminderMantraTitle'),
+        body: translateActive('reminderMantraBody'),
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -94,6 +95,6 @@ export async function syncDailyReminderSchedules(
 
   return {
     ok: true,
-    message: `दैनिक रिमाइंडर ${prefs.preferredTime} बजे के लिए सहेजा गया।`,
+    message: translateActive('reminderSavedAt', { time: prefs.preferredTime }),
   };
 }
