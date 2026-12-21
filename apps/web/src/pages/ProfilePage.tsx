@@ -252,12 +252,18 @@ export function ProfilePage() {
               <Bell size={20} /> {t('profileRemindersTitle')}
             </h2>
             <span className="badge badge-soft">
-              {permissionState}
+              {permissionState === 'granted'
+                ? t('notificationPermissionGranted')
+                : permissionState === 'denied'
+                  ? t('notificationPermissionDenied')
+                  : permissionState === 'unsupported'
+                    ? t('notificationPermissionUnsupported')
+                    : t('notificationPermissionDefault')}
             </span>
           </div>
 
           <p className="font-hindi" style={{ margin: '0 0 16px', fontSize: '0.94rem', color: 'var(--color-text-muted)' }}>
-            {t('profileRemindersNote')}
+            {t('profileRemindersNote')} {t('webRemindersAndroidNote')}
           </p>
 
           <div className="grid-3" style={{ alignItems: 'center', marginBottom: 16 }}>

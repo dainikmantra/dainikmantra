@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -65,9 +65,13 @@ export default function PoojaScreen() {
     }
   }, [params.day]);
 
+  // Apply the ?deity= deep-link param once per value, so tapping another deity chip afterwards
+  // is not immediately reverted to the param.
+  const appliedDeityParamRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     const options = getDeitiesForWeekday(selectedDay);
-    if (params.deity) {
+    if (params.deity && appliedDeityParamRef.current !== params.deity) {
+      appliedDeityParamRef.current = params.deity;
       setSelectedDeitySlug(params.deity);
     } else if (!options.some((o) => o.deity.slug === selectedDeitySlug)) {
       setSelectedDeitySlug(options[0]?.deity.slug ?? 'shiva');

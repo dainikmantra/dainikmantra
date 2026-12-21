@@ -12,7 +12,8 @@
     "build:web": "npm --workspace=@dainikmantra/web run build",
     "dev:mobile": "npm --workspace=@dainikmantra/mobile run start",
     "test:shared": "npm --workspace=@dainikmantra/shared run test",
-    "typecheck": "npm run --workspaces --if-present typecheck"
+    "typecheck": "npm run --workspaces --if-present typecheck",
+    "test:functions": "node --test supabase/functions/tests/subscriptionLogic.test.mjs"
   },
   "engines": {
     "node": ">=20.0.0",

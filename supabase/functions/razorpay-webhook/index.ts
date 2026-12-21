@@ -1,6 +1,7 @@
-// Supabase Edge Function Scaffold: Idempotent Razorpay Webhook Handler
-// Records every event with processing_status='pending' first, verifies signature,
-// updates subscriptions atomically, and marks 'processed' only after completion.
+// Edge Function: idempotent Razorpay webhook handler.
+// Verifies the HMAC signature on the raw body, records each event as 'pending' first,
+// applies subscription changes, and marks 'processed' only after every DB write succeeded.
+// Failed or stale events are re-processed on Razorpay's retry instead of being dropped.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import {
   AUTH_AUTHORIZATION_AMOUNT_PAISE,
@@ -8,6 +9,15 @@ import {
   mapRazorpayRefundStatus,
   verifyRazorpayWebhookSignature,
 } from '../_shared/razorpay.ts';
+import {
+  duplicateWebhookAction,
+  nextStatusForWebhookEvent,
+  resolveWebhookEventId,
+  type SubscriptionStatus,
+} from '../_shared/subscriptionLogic.ts';
+import { mustSucceed } from '../_shared/http.ts';
+
+const toIso = (unix?: number | null) => (unix ? new Date(unix * 1000).toISOString() : null);
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
@@ -26,23 +36,33 @@ Deno.serve(async (req: Request) => {
 
   const signature = req.headers.get('x-razorpay-signature') ?? '';
   const rawBody = await req.text();
-  const valid = await verifyRazorpayWebhookSignature({ rawBody, signature, webhookSecret });
+  const valid = signature
+    ? await verifyRazorpayWebhookSignature({ rawBody, signature, webhookSecret })
+    : false;
   if (!valid) {
     return Response.json({ error: 'Invalid webhook signature' }, { status: 401 });
   }
 
-  const payload = JSON.parse(rawBody);
+  // deno-lint-ignore no-explicit-any
+  let payload: any;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return Response.json({ error: 'Invalid JSON payload' }, { status: 400 });
+  }
+
   const eventType = String(payload.event ?? '');
   const subEntity = payload?.payload?.subscription?.entity;
   const payEntity = payload?.payload?.payment?.entity;
   const refundEntity = payload?.payload?.refund?.entity;
-  const eventId =
-    req.headers.get('x-razorpay-event-id') ??
-    `${eventType}:${subEntity?.id ?? refundEntity?.id ?? payEntity?.id ?? crypto.randomUUID()}`;
+  const eventId = resolveWebhookEventId(req.headers.get('x-razorpay-event-id'), payload);
+  if (!eventId) {
+    return Response.json({ error: 'Missing event identifier' }, { status: 400 });
+  }
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-  // Insert as 'pending' first; unique constraint on event_id rejects duplicate deliveries safely
+  // Insert as 'pending' first; the unique event_id makes duplicate deliveries detectable.
   const { error: insertErr } = await adminClient.from('subscription_webhook_events').insert({
     provider: 'razorpay',
     event_id: eventId,
@@ -55,139 +75,182 @@ Deno.serve(async (req: Request) => {
   });
 
   if (insertErr) {
-    if (insertErr.code === '23505') {
-      return Response.json({ ok: true, duplicate: true });
+    if (insertErr.code !== '23505') {
+      console.error('razorpay-webhook: could not record event', insertErr.message);
+      return Response.json({ error: 'Could not record event' }, { status: 500 });
     }
-    return Response.json({ error: insertErr.message }, { status: 500 });
+    const { data: existing } = await adminClient
+      .from('subscription_webhook_events')
+      .select('processing_status, received_at')
+      .eq('event_id', eventId)
+      .maybeSingle();
+    const action = duplicateWebhookAction(existing);
+    if (action === 'skip') return Response.json({ ok: true, duplicate: true });
+    if (action === 'retry_later') {
+      // Another delivery is processing right now; ask Razorpay to retry later.
+      return Response.json({ error: 'Event is being processed' }, { status: 409 });
+    }
+    // 'reprocess': fall through and apply the event again (all writes are idempotent).
   }
 
   try {
     let finalStatus: 'processed' | 'ignored' = 'processed';
 
-    if (eventType === 'subscription.authenticated' && subEntity?.id) {
-      const trialEndIso = subEntity.start_at
-        ? new Date(subEntity.start_at * 1000).toISOString()
-        : null;
-      await adminClient
-        .from('subscriptions')
-        .update({
-          subscription_status: 'trial',
-          trial_start_date: new Date().toISOString(),
-          trial_end_date: trialEndIso,
-          next_billing_date: trialEndIso,
-          auth_payment_id: payEntity?.id ?? undefined,
-          payment_reference: payEntity?.id ?? undefined,
-        })
-        .eq('razorpay_subscription_id', subEntity.id);
-
-      // Backup ₹1 refund trigger if client verify step didn't initiate it yet
-      if (payEntity?.id && razorpayKeyId && razorpayKeySecret) {
-        const { data: subRow } = await adminClient
+    if (eventType.startsWith('subscription.') && subEntity?.id) {
+      const { data: current } = mustSucceed(
+        await adminClient
           .from('subscriptions')
-          .select('id, auth_refund_id, auth_refund_status')
+          .select('id, subscription_status, auth_refund_id, auth_refund_status')
           .eq('razorpay_subscription_id', subEntity.id)
-          .maybeSingle();
-        const guard = isEligibleOneRupeeAuthPayment(payEntity, Number(subEntity.paid_count ?? 0));
-        if (subRow && guard.ok && !subRow.auth_refund_id && subRow.auth_refund_status === 'pending') {
-          const authBasic = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
-          const rRes = await fetch(`https://api.razorpay.com/v1/payments/${payEntity.id}/refund`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Basic ${authBasic}`,
-              'Content-Type': 'application/json',
-              'X-Refund-Idempotency': `wh-refund-${subEntity.id}-${payEntity.id}`.slice(0, 60),
-            },
-            body: JSON.stringify({ amount: AUTH_AUTHORIZATION_AMOUNT_PAISE, speed: 'normal' }),
+          .maybeSingle(),
+        'load subscription'
+      );
+
+      if (!current) {
+        // Unknown subscription (e.g. created outside this app). Record and ignore.
+        finalStatus = 'ignored';
+      } else {
+        const nextStatus = nextStatusForWebhookEvent(
+          eventType,
+          current.subscription_status as SubscriptionStatus
+        );
+        const update: Record<string, unknown> = {};
+
+        if (eventType === 'subscription.authenticated' && nextStatus === 'trial') {
+          const trialEndIso = toIso(subEntity.start_at);
+          Object.assign(update, {
+            subscription_status: 'trial',
+            trial_start_date: new Date().toISOString(),
+            trial_end_date: trialEndIso,
+            next_billing_date: trialEndIso,
           });
-          const rJson = await rRes.json();
-          if (rRes.ok && rJson.id) {
-            const st = mapRazorpayRefundStatus(rJson.status);
-            await adminClient
-              .from('subscriptions')
-              .update({
-                auth_refund_id: rJson.id,
-                auth_refund_amount_paise: rJson.amount ?? AUTH_AUTHORIZATION_AMOUNT_PAISE,
-                auth_refund_status: st,
-                auth_refunded_at: st === 'processed' ? new Date().toISOString() : null,
-              })
-              .eq('id', subRow.id);
+          if (payEntity?.id) {
+            update.auth_payment_id = payEntity.id;
+            update.payment_reference = payEntity.id;
+          }
+        } else if (
+          (eventType === 'subscription.activated' ||
+            eventType === 'subscription.charged' ||
+            eventType === 'subscription.resumed') &&
+          nextStatus === 'active'
+        ) {
+          Object.assign(update, {
+            subscription_status: 'active',
+            subscription_start_date: toIso(subEntity.current_start) ?? new Date().toISOString(),
+            subscription_end_date: toIso(subEntity.current_end),
+            next_billing_date: toIso(subEntity.charge_at),
+          });
+          if (payEntity?.id) update.payment_reference = payEntity.id;
+        } else if (eventType === 'subscription.cancelled' && nextStatus) {
+          Object.assign(update, {
+            subscription_status: 'cancelled',
+            cancelled_at: new Date().toISOString(),
+          });
+        } else if (nextStatus) {
+          update.subscription_status = nextStatus;
+        }
+
+        if (Object.keys(update).length === 0) {
+          finalStatus = 'ignored';
+        } else {
+          mustSucceed(
+            await adminClient.from('subscriptions').update(update).eq('id', current.id),
+            `apply ${eventType}`
+          );
+        }
+
+        // Backup ₹1 refund if the client verify step did not initiate it.
+        if (
+          eventType === 'subscription.authenticated' &&
+          payEntity?.id &&
+          razorpayKeyId &&
+          razorpayKeySecret &&
+          !current.auth_refund_id &&
+          current.auth_refund_status === 'pending'
+        ) {
+          const guard = isEligibleOneRupeeAuthPayment(payEntity, Number(subEntity.paid_count ?? 0));
+          if (guard.ok) {
+            const authBasic = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
+            const rRes = await fetch(
+              `https://api.razorpay.com/v1/payments/${encodeURIComponent(payEntity.id)}/refund`,
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Basic ${authBasic}`,
+                  'Content-Type': 'application/json',
+                  'X-Refund-Idempotency': `wh-refund-${subEntity.id}-${payEntity.id}`.slice(0, 60),
+                },
+                body: JSON.stringify({ amount: AUTH_AUTHORIZATION_AMOUNT_PAISE, speed: 'normal' }),
+              }
+            );
+            const rJson = await rRes.json().catch(() => ({}));
+            if (rRes.ok && rJson.id) {
+              const st = mapRazorpayRefundStatus(rJson.status);
+              mustSucceed(
+                await adminClient
+                  .from('subscriptions')
+                  .update({
+                    auth_refund_id: rJson.id,
+                    auth_refund_amount_paise: rJson.amount ?? AUTH_AUTHORIZATION_AMOUNT_PAISE,
+                    auth_refund_status: st,
+                    auth_refunded_at: st === 'processed' ? new Date().toISOString() : null,
+                  })
+                  .eq('id', current.id),
+                'record backup refund'
+              );
+            }
           }
         }
       }
-    } else if ((eventType === 'subscription.activated' || eventType === 'subscription.charged') && subEntity?.id) {
-      await adminClient
-        .from('subscriptions')
-        .update({
-          subscription_status: 'active',
-          subscription_start_date: subEntity.current_start
-            ? new Date(subEntity.current_start * 1000).toISOString()
-            : new Date().toISOString(),
-          subscription_end_date: subEntity.current_end
-            ? new Date(subEntity.current_end * 1000).toISOString()
-            : null,
-          next_billing_date: subEntity.charge_at
-            ? new Date(subEntity.charge_at * 1000).toISOString()
-            : null,
-          payment_reference: payEntity?.id ?? undefined,
-        })
-        .eq('razorpay_subscription_id', subEntity.id);
-    } else if (eventType === 'subscription.halted' && subEntity?.id) {
-      await adminClient
-        .from('subscriptions')
-        .update({ subscription_status: 'halted' })
-        .eq('razorpay_subscription_id', subEntity.id);
-    } else if (eventType === 'subscription.cancelled' && subEntity?.id) {
-      await adminClient
-        .from('subscriptions')
-        .update({
-          subscription_status: 'cancelled',
-          cancelled_at: new Date().toISOString(),
-        })
-        .eq('razorpay_subscription_id', subEntity.id);
-    } else if (eventType === 'subscription.completed' && subEntity?.id) {
-      await adminClient
-        .from('subscriptions')
-        .update({ subscription_status: 'expired' })
-        .eq('razorpay_subscription_id', subEntity.id);
     } else if (eventType === 'refund.processed' && refundEntity?.payment_id) {
-      await adminClient
-        .from('subscriptions')
-        .update({
-          auth_refund_id: refundEntity.id,
-          auth_refund_status: 'processed',
-          auth_refunded_at: new Date().toISOString(),
-          auth_refund_error: null,
-        })
-        .eq('auth_payment_id', refundEntity.payment_id);
+      mustSucceed(
+        await adminClient
+          .from('subscriptions')
+          .update({
+            auth_refund_id: refundEntity.id,
+            auth_refund_status: 'processed',
+            auth_refunded_at: new Date().toISOString(),
+            auth_refund_error: null,
+          })
+          .eq('auth_payment_id', refundEntity.payment_id),
+        'apply refund.processed'
+      );
     } else if (eventType === 'refund.failed' && refundEntity?.payment_id) {
-      await adminClient
-        .from('subscriptions')
-        .update({
-          auth_refund_status: 'failed',
-          auth_refund_error: 'Razorpay reported refund.failed',
-        })
-        .eq('auth_payment_id', refundEntity.payment_id);
+      mustSucceed(
+        await adminClient
+          .from('subscriptions')
+          .update({
+            auth_refund_status: 'failed',
+            auth_refund_error: 'Razorpay reported refund.failed',
+          })
+          .eq('auth_payment_id', refundEntity.payment_id),
+        'apply refund.failed'
+      );
     } else {
       finalStatus = 'ignored';
     }
 
-    await adminClient
-      .from('subscription_webhook_events')
-      .update({
-        processing_status: finalStatus,
-        processed_at: new Date().toISOString(),
-      })
-      .eq('event_id', eventId);
+    mustSucceed(
+      await adminClient
+        .from('subscription_webhook_events')
+        .update({
+          processing_status: finalStatus,
+          processed_at: new Date().toISOString(),
+          error_message: null,
+        })
+        .eq('event_id', eventId),
+      'mark event processed'
+    );
 
     return Response.json({ ok: true, status: finalStatus });
   } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    console.error('razorpay-webhook processing failed', eventType, message);
     await adminClient
       .from('subscription_webhook_events')
-      .update({
-        processing_status: 'failed',
-        error_message: err instanceof Error ? err.message : 'Unknown error',
-      })
+      .update({ processing_status: 'failed', error_message: message })
       .eq('event_id', eventId);
+    // Non-2xx makes Razorpay retry; the retry is re-processed because status is 'failed'.
     return Response.json({ error: 'Webhook processing failed' }, { status: 500 });
   }
 });

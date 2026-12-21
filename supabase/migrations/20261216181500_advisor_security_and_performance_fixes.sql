@@ -1,6 +1,13 @@
 -- DainikMantra Advisor Security & Performance Fixes
 -- 1. Restrict public.rls_auto_enable() execution from anon/authenticated
-REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;
+-- Guarded: the function exists only in projects created with dashboard auto-RLS, so a fresh
+-- database (supabase db reset, branches, disaster recovery) must not fail here.
+DO $$
+BEGIN
+  IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
+  END IF;
+END $$;
 
 -- 2. Add covering indexes for foreign keys
 CREATE INDEX IF NOT EXISTS idx_jaap_sessions_deity ON public.jaap_sessions (deity_id);

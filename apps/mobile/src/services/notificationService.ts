@@ -23,11 +23,6 @@ export async function ensureAndroidNotificationChannel(): Promise<void> {
   }
 }
 
-export async function getNotificationPermissionStatus(): Promise<Notifications.PermissionStatus> {
-  const res = await Notifications.getPermissionsAsync();
-  return res.status;
-}
-
 export async function requestNotificationPermission(): Promise<boolean> {
   await ensureAndroidNotificationChannel();
   const existing = await Notifications.getPermissionsAsync();

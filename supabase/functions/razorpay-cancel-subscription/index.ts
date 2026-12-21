@@ -1,11 +1,13 @@
-// Supabase Edge Function Scaffold: Cancel Razorpay Subscription Safely
-// Uses cancel_at_cycle_end:false during 'authenticated' (trial) state per Razorpay API rules.
+// Edge Function: cancel the caller's Razorpay subscription.
+// Uses cancel_at_cycle_end:false during the 'authenticated' (trial) state per Razorpay API rules.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { json, mustSucceed, preflight, readJsonBody } from '../_shared/http.ts';
+
+const CANCELLABLE = new Set(['pending', 'trial', 'active', 'halted']);
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST') {
-    return Response.json({ error: 'Method not allowed' }, { status: 405 });
-  }
+  const early = preflight(req);
+  if (early) return early;
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
@@ -14,65 +16,73 @@ Deno.serve(async (req: Request) => {
   const razorpayKeySecret = Deno.env.get('RAZORPAY_KEY_SECRET') ?? '';
 
   if (!razorpayKeyId || !razorpayKeySecret) {
-    return Response.json({ error: 'Razorpay credentials not configured' }, { status: 503 });
+    return json({ error: 'Razorpay credentials not configured' }, 503);
   }
 
   const authHeader = req.headers.get('Authorization') ?? '';
   const userClient = createClient(supabaseUrl, supabaseAnonKey, {
     global: { headers: { Authorization: authHeader } },
   });
-  const { data: userData } = await userClient.auth.getUser();
-  if (!userData.user) {
-    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  const { data: userData, error: userErr } = await userClient.auth.getUser();
+  if (userErr || !userData.user) {
+    return json({ error: 'Unauthorized' }, 401);
   }
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey);
-  const { data: subRow } = await adminClient
-    .from('subscriptions')
-    .select('*')
-    .eq('user_id', userData.user.id)
-    .maybeSingle();
 
-  if (!subRow?.razorpay_subscription_id) {
-    return Response.json({ error: 'No Razorpay subscription found' }, { status: 404 });
-  }
-
-  const body = await req.json().catch(() => ({}));
-  const isInTrial = subRow.subscription_status === 'trial';
-  // Razorpay returns 400 if cancel_at_cycle_end=true when subscription is in 'authenticated' (trial)
-  const cancelAtCycleEnd = isInTrial ? false : Boolean(body.cancelAtCycleEnd ?? true);
-
-  const authBasic = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
-  const rzpRes = await fetch(
-    `https://api.razorpay.com/v1/subscriptions/${subRow.razorpay_subscription_id}/cancel`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${authBasic}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ cancel_at_cycle_end: cancelAtCycleEnd }),
-    }
-  );
-  const rzpJson = await rzpRes.json();
-  if (!rzpRes.ok) {
-    return Response.json(
-      { error: rzpJson?.error?.description ?? 'Razorpay cancel failed' },
-      { status: 502 }
+  try {
+    const { data: subRow } = mustSucceed(
+      await adminClient.from('subscriptions').select('*').eq('user_id', userData.user.id).maybeSingle(),
+      'load subscription'
     );
+
+    if (!subRow?.razorpay_subscription_id) {
+      return json({ error: 'No Razorpay subscription found' }, 404);
+    }
+    if (!CANCELLABLE.has(subRow.subscription_status) || subRow.cancel_at_cycle_end) {
+      return json({ error: 'Subscription is not in a cancellable state' }, 409);
+    }
+
+    const body = (await readJsonBody(req)) ?? {};
+    const isInTrial = subRow.subscription_status === 'trial' || subRow.subscription_status === 'pending';
+    // Razorpay rejects cancel_at_cycle_end=true while the subscription is 'authenticated' (trial).
+    const cancelAtCycleEnd = isInTrial ? false : Boolean(body.cancelAtCycleEnd ?? true);
+
+    const authBasic = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
+    const rzpRes = await fetch(
+      `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subRow.razorpay_subscription_id)}/cancel`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authBasic}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ cancel_at_cycle_end: cancelAtCycleEnd }),
+      }
+    );
+    const rzpJson = await rzpRes.json().catch(() => ({}));
+    if (!rzpRes.ok) {
+      return json({ error: rzpJson?.error?.description ?? 'Razorpay cancel failed' }, 502);
+    }
+
+    const { data: updated } = mustSucceed(
+      await adminClient
+        .from('subscriptions')
+        .update({
+          subscription_status: cancelAtCycleEnd ? subRow.subscription_status : 'cancelled',
+          cancel_at_cycle_end: cancelAtCycleEnd,
+          cancelled_at: new Date().toISOString(),
+          cancellation_reason: 'user_requested',
+        })
+        .eq('id', subRow.id)
+        .select('*')
+        .single(),
+      'record cancellation'
+    );
+
+    return json({ subscription: updated });
+  } catch (err) {
+    console.error('razorpay-cancel-subscription failed', err instanceof Error ? err.message : err);
+    return json({ error: 'Cancellation failed. Please try again.' }, 500);
   }
-
-  const { data: updated } = await adminClient
-    .from('subscriptions')
-    .update({
-      subscription_status: cancelAtCycleEnd ? subRow.subscription_status : 'cancelled',
-      cancel_at_cycle_end: cancelAtCycleEnd,
-      cancelled_at: new Date().toISOString(),
-      cancellation_reason: 'user_requested',
-    })
-    .eq('id', subRow.id)
-    .select('*')
-    .single();
-
-  return Response.json({ subscription: updated });
 });

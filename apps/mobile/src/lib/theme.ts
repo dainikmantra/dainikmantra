@@ -10,14 +10,6 @@ export const RADIUS = {
   pill: 999,
 } as const;
 
-export const SPACING = {
-  xs: 6,
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
-} as const;
-
 export const COMMON_STYLES = StyleSheet.create({
   screen: {
     flex: 1,

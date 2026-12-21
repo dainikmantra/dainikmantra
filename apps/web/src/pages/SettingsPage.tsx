@@ -67,6 +67,9 @@ export function SettingsPage() {
               {t('settingsMenuNotifications')}
             </h2>
           </div>
+          <p className="font-hindi" style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
+            {t('webRemindersAndroidNote')}
+          </p>
 
           <label
             style={{
@@ -117,7 +120,7 @@ export function SettingsPage() {
               checked={vibrationEnabled}
               onChange={() => {
                 toggleVibration();
-                setNotice(t('settingsNotificationsSaved'));
+                setNotice(t('settingsVibrationSaved'));
               }}
             />
           </label>

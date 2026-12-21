@@ -1,4 +1,4 @@
-import { translateActive, getActiveLanguage } from '@dainikmantra/shared';
+import { translateActive, getActiveLanguage, translate } from '@dainikmantra/shared';
 import type { AppLanguage } from '@dainikmantra/shared';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { humanizeBackendError } from '../lib/errorMessages';
@@ -89,9 +89,7 @@ export async function sendPhoneOtp(
       ok: false,
       smsProviderUnconfigured: providerBlocked,
       message: providerBlocked
-        ? isEn
-          ? 'Live SMS provider is not configured yet. Configure Supabase Test Phone Numbers or use the Development Simulation panel.'
-          : 'लाइव SMS प्रदाता अभी कॉन्फ़िगर नहीं है। QA के लिए Supabase Dashboard में Test Phone Numbers सेट करें या डेवलपमेंट सिमुलेशन मोड का उपयोग करें।'
+        ? translate(language, 'phoneAuthSmsBlocked')
         : humanizeBackendError(
             error.message,
             isEn ? 'Could not send OTP. Please try again.' : 'OTP भेजने में समस्या हुई। कृपया पुनः प्रयास करें।',

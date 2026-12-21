@@ -39,10 +39,10 @@ export function savePendingJaapQueue(queue: JaapSessionRecord[]): void {
   }
 }
 
-export function enqueuePendingJaapSession(session: JaapSessionRecord): void {
+export function enqueuePendingJaapSession(session: JaapSessionRecord, ownerUserId: string): void {
   const existing = loadPendingJaapQueue();
   const filtered = existing.filter((item) => item.id !== session.id);
-  savePendingJaapQueue([session, ...filtered].slice(0, 50));
+  savePendingJaapQueue([{ ...session, ownerUserId }, ...filtered].slice(0, 50));
 }
 
 export async function fetchCloudUserState(
@@ -295,7 +295,7 @@ export async function syncJaapSessionToCloud(
   session: JaapSessionRecord
 ): Promise<{ ok: boolean; error: string | null }> {
   if (!isSupabaseConfigured || !supabase) {
-    enqueuePendingJaapSession(session);
+    enqueuePendingJaapSession(session, userId);
     return { ok: false, error: translateActive('syncOfflineModeQueued') };
   }
 
@@ -324,12 +324,12 @@ export async function syncJaapSessionToCloud(
     );
 
     if (error) {
-      enqueuePendingJaapSession(session);
+      enqueuePendingJaapSession(session, userId);
       return { ok: false, error: error.message };
     }
     return { ok: true, error: null };
   } catch (err) {
-    enqueuePendingJaapSession(session);
+    enqueuePendingJaapSession(session, userId);
     return {
       ok: false,
       error: err instanceof Error ? err.message : translateActive('syncJaapOfflineQueued'),
@@ -349,6 +349,11 @@ export async function flushPendingJaapSessions(
   let syncedCount = 0;
 
   for (const item of queue) {
+    // Never upload another account's offline sessions (shared device, logout/login).
+    if (item.ownerUserId && item.ownerUserId !== userId) {
+      remaining.push(item);
+      continue;
+    }
     const { data: mantraRow } = await supabase
       .from('mantras')
       .select('id, deity_id')

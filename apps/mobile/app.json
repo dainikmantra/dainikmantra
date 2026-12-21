@@ -2,7 +2,7 @@
   "expo": {
     "name": "DainikMantra",
     "slug": "dainikmantra",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dainikmantra",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.dainikmantra.app",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#FFF9F0"
@@ -39,10 +39,6 @@
             {
               "scheme": "dainikmantra",
               "host": "auth"
-            },
-            {
-              "scheme": "dainikmantra",
-              "host": "reset-password"
             },
             {
               "scheme": "dainikmantra"
@@ -90,7 +86,8 @@
           }
         }
       ],
-      "./plugins/withOptimizedAndroidGradle"
+      "./plugins/withOptimizedAndroidGradle",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": false
