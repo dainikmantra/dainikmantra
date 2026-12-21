@@ -41,10 +41,6 @@
               "host": "auth"
             },
             {
-              "scheme": "dainikmantra",
-              "host": "reset-password"
-            },
-            {
               "scheme": "dainikmantra"
             }
           ],
@@ -90,7 +86,8 @@
           }
         }
       ],
-      "./plugins/withOptimizedAndroidGradle"
+      "./plugins/withOptimizedAndroidGradle",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": false
