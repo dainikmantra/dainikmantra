@@ -1,11 +1,14 @@
 -- =============================================================================
 -- DainikMantra Security Hardening Migration (Non-Destructive / Defense-in-Depth)
--- NOTE: Staged in version control for explicit review/approval before production apply.
+-- Applied to live Supabase project hgiddmhaiplombjfodzz.
 -- =============================================================================
 
 -- 1. Least-privilege table ACLs:
 --    - `anon` may ONLY SELECT on public content tables (RLS still enforces PUBLISHED/APPROVED).
---    - `anon` has ZERO privileges on user-private, role, subscription, and webhook tables.
+--    - `anon` has ZERO privileges on user-private, subscription, and webhook tables.
+--    - Public content RLS policies reference `public.user_roles` in an admin fallback check,
+--      so Postgres requires `SELECT` privilege on `user_roles` at plan time; RLS on `user_roles`
+--      strictly limits SELECT rows to authenticated users matching `auth.uid() = user_id`.
 --    - `authenticated` has ZERO write privileges on `user_roles` and no TRUNCATE/TRIGGER/REFERENCES.
 REVOKE ALL ON TABLE
   public.profiles,
@@ -16,6 +19,8 @@ REVOKE ALL ON TABLE
   public.subscriptions,
   public.subscription_webhook_events
 FROM PUBLIC, anon;
+
+GRANT SELECT ON TABLE public.user_roles TO anon, authenticated;
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE
   public.deities,
