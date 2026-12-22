@@ -1,7 +1,7 @@
 // Edge Function: cancel the caller's Razorpay subscription.
 // Uses cancel_at_cycle_end:false during the 'authenticated' (trial) state per Razorpay API rules.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-import { json, mustSucceed, preflight, readJsonBody } from '../_shared/http.ts';
+import { extractBearerToken, json, mustSucceed, preflight, readJsonBody } from '../_shared/http.ts';
 
 const CANCELLABLE = new Set(['pending', 'trial', 'active', 'halted']);
 
@@ -19,9 +19,12 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'Razorpay credentials not configured' }, 503);
   }
 
-  const authHeader = req.headers.get('Authorization') ?? '';
+  const bearer = extractBearerToken(req);
+  if (!bearer) {
+    return json({ error: 'Unauthorized' }, 401);
+  }
   const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-    global: { headers: { Authorization: authHeader } },
+    global: { headers: { Authorization: `Bearer ${bearer}` } },
   });
   const { data: userData, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userData.user) {
@@ -62,7 +65,8 @@ Deno.serve(async (req: Request) => {
     );
     const rzpJson = await rzpRes.json().catch(() => ({}));
     if (!rzpRes.ok) {
-      return json({ error: rzpJson?.error?.description ?? 'Razorpay cancel failed' }, 502);
+      console.error('razorpay-cancel-subscription: Razorpay cancel failed', rzpRes.status, rzpJson?.error?.code);
+      return json({ error: 'Unable to cancel subscription with payment provider' }, 502);
     }
 
     const { data: updated } = mustSucceed(

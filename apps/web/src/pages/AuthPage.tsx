@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { KeyRound, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { MIN_NEW_PASSWORD_LENGTH, sanitizeNextPath } from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useTranslation } from '../i18n';
 import {
@@ -23,9 +24,7 @@ export function AuthPage() {
   const { user } = useAppState();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // Only allow same-site relative paths ("/x"), never "//host" or "/\host" or absolute URLs.
-  const rawNext = searchParams.get('next') ?? '';
-  const nextPath = /^\/(?![/\\])/.test(rawNext) ? rawNext : '/profile';
+  const nextPath = sanitizeNextPath(searchParams.get('next'), '/profile');
 
   useEffect(() => {
     if (user) {
@@ -53,14 +52,15 @@ export function AuthPage() {
       return;
     }
 
-    if (password.length < 6) {
+    const requiredLength = mode === 'register' ? MIN_NEW_PASSWORD_LENGTH : 6;
+    if (password.length < requiredLength) {
       setSubmitting(false);
       setFeedback({
         type: 'error',
         message:
           language === 'en'
-            ? 'Please enter a password of at least 6 characters.'
-            : 'कृपया कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।',
+            ? `Please enter a password of at least ${requiredLength} characters.`
+            : `कृपया कम से कम ${requiredLength} अक्षरों का पासवर्ड दर्ज करें।`,
       });
       return;
     }

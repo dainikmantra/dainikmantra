@@ -31,10 +31,14 @@ const {
   getWeekdaysForDeity,
   hasActiveSubscriptionAccess,
   MANTRA_CATEGORIES,
+  MIN_NEW_PASSWORD_LENGTH,
   MUSIC_CATEGORIES,
   POOJA_GUIDES,
   RASHIFAL_LIST,
   SAMPLE_MUSIC_TRACKS,
+  sanitizeDownloadFilename,
+  sanitizeNextPath,
+  sanitizePostgrestSearch,
   scheduleImageForIstDate,
   searchAudioLibrary,
   selectDailyDeityImage,
@@ -437,4 +441,18 @@ test('Active UI language drives service-level messages and normalizes stored val
     assert.ok(!translate(lang, 'downloadHttpFailed', { status: 404 }).includes('{{'));
     assert.ok(!translate(lang, 'syncOfflineJaapSynced', { count: 2 }).includes('{{'));
   }
+});
+
+test('Security utilities neutralize PostgREST delimiters, open redirects, and path traversal', () => {
+  assert.equal(MIN_NEW_PASSWORD_LENGTH >= 8, true);
+  assert.equal(sanitizePostgrestSearch('om namah,id.neq.0(%)'), 'om namah id neq 0');
+  assert.equal(sanitizePostgrestSearch('a'.repeat(120)).length, 80);
+  assert.equal(sanitizeNextPath('/jaap?mantra=shiva'), '/jaap?mantra=shiva');
+  assert.equal(sanitizeNextPath('https://evil.example/phish'), '/profile');
+  assert.equal(sanitizeNextPath('//evil.example/phish'), '/profile');
+  assert.equal(sanitizeNextPath('/\\evil.example'), '/profile');
+  assert.equal(sanitizeNextPath('/auth?next=/profile'), '/profile');
+  assert.equal(sanitizeDownloadFilename('../../etc/passwd'), 'passwd');
+  assert.equal(sanitizeDownloadFilename('aarti/shiva\\om..wav', 'fallback.wav'), 'om.wav');
+  assert.equal(sanitizeDownloadFilename('..', 'safe.wav'), 'safe.wav');
 });

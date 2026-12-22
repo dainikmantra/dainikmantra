@@ -41,7 +41,20 @@
               "host": "auth"
             },
             {
-              "scheme": "dainikmantra"
+              "scheme": "dainikmantra",
+              "host": "pooja"
+            },
+            {
+              "scheme": "dainikmantra",
+              "host": "jaap"
+            },
+            {
+              "scheme": "dainikmantra",
+              "host": "rashifal"
+            },
+            {
+              "scheme": "dainikmantra",
+              "host": "subscription"
             }
           ],
           "category": [

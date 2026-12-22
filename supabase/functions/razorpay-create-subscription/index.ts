@@ -3,7 +3,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { AUTH_AUTHORIZATION_AMOUNT_PAISE, TWO_DAY_TRIAL_SECONDS } from '../_shared/razorpay.ts';
 import { canStartNewSubscription, validateRazorpayMode } from '../_shared/subscriptionLogic.ts';
-import { json, mustSucceed, preflight } from '../_shared/http.ts';
+import { extractBearerToken, json, mustSucceed, preflight } from '../_shared/http.ts';
 
 Deno.serve(async (req: Request) => {
   const early = preflight(req);
@@ -26,9 +26,12 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'Payment configuration error.' }, 500);
   }
 
-  const authHeader = req.headers.get('Authorization') ?? '';
+  const bearer = extractBearerToken(req);
+  if (!bearer) {
+    return json({ error: 'Unauthorized' }, 401);
+  }
   const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-    global: { headers: { Authorization: authHeader } },
+    global: { headers: { Authorization: `Bearer ${bearer}` } },
   });
   const { data: userData, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userData.user) {
@@ -88,7 +91,7 @@ Deno.serve(async (req: Request) => {
     const subJson = await subRes.json().catch(() => ({}));
     if (!subRes.ok || !subJson.id) {
       console.error('razorpay-create-subscription: Razorpay error', subRes.status, subJson?.error?.code);
-      return json({ error: subJson?.error?.description ?? 'Unable to create Razorpay subscription' }, 502);
+      return json({ error: 'Unable to create subscription with payment provider' }, 502);
     }
 
     mustSucceed(

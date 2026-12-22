@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import {
   getIstDateContext,
   resolveMediaUrl,
+  sanitizeDownloadFilename,
   type AppLanguage,
   type AudioItem,
   type DemoUser,
@@ -569,16 +570,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
+      const safeFilename = sanitizeDownloadFilename(item.downloadFilename, `${item.id}.wav`);
       const link = document.createElement('a');
       link.href = blobUrl;
-      link.download = item.downloadFilename;
+      link.download = safeFilename;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
       return {
         ok: true,
-        message: translate(stateRef.current.preferredLanguage, 'downloadSuccess', { file: item.downloadFilename }),
+        message: translate(stateRef.current.preferredLanguage, 'downloadSuccess', { file: safeFilename }),
       };
     } catch {
       return { ok: false, message: translate(stateRef.current.preferredLanguage, 'downloadNetworkError') };

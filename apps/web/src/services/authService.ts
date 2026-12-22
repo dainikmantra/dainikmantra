@@ -1,4 +1,4 @@
-import { getActiveLanguage } from '@dainikmantra/shared';
+import { getActiveLanguage, MIN_NEW_PASSWORD_LENGTH } from '@dainikmantra/shared';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import type { AppLanguage } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -43,7 +43,9 @@ function mapAuthError(message: string, language: AppLanguage = getActiveLanguage
       ? 'Your new password must differ from your previous password.'
       : 'नया पासवर्ड पुराने पासवर्ड से भिन्न होना चाहिए।';
   }
-  return isEn ? `Authentication error: ${message}` : `प्रमाणीकरण त्रुटि: ${message}`;
+  return isEn
+    ? 'Authentication could not be completed. Please try again.'
+    : 'प्रमाणीकरण पूरा नहीं हो सका। कृपया पुनः प्रयास करें।';
 }
 
 export async function registerWithEmail(payload: {
@@ -79,12 +81,12 @@ export async function registerWithEmail(payload: {
       message: isEn ? 'Please enter a valid email address.' : 'कृपया एक मान्य ईमेल पता दर्ज करें।',
     };
   }
-  if (payload.password.length < 6) {
+  if (payload.password.length < MIN_NEW_PASSWORD_LENGTH) {
     return {
       ok: false,
       message: isEn
-        ? 'Password must be at least 6 characters long.'
-        : 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+        ? `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters long.`
+        : `पासवर्ड कम से कम ${MIN_NEW_PASSWORD_LENGTH} अक्षरों का होना चाहिए।`,
     };
   }
 
@@ -221,12 +223,12 @@ export async function updateUserPassword(
       message: isEn ? 'Backend service is unavailable.' : 'बैकएंड सेवा उपलब्ध नहीं है।',
     };
   }
-  if (newPassword.length < 6) {
+  if (newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
     return {
       ok: false,
       message: isEn
-        ? 'New password must be at least 6 characters long.'
-        : 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+        ? `New password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters long.`
+        : `नया पासवर्ड कम से कम ${MIN_NEW_PASSWORD_LENGTH} अक्षरों का होना चाहिए।`,
     };
   }
 

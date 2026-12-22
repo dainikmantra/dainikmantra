@@ -2,6 +2,7 @@
 // Inactive until MSG91_AUTH_KEY, MSG91_TEMPLATE_ID, and SEND_SMS_HOOK_SECRET are configured.
 // Never sends fake OTPs or silently pretends delivery succeeded.
 import { Webhook } from 'https://esm.sh/standardwebhooks@1.0.0';
+import { validateSmsHookPayload } from '../_shared/subscriptionLogic.ts';
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
@@ -26,11 +27,15 @@ Deno.serve(async (req: Request) => {
     const cleanSecret = hookSecret.replace(/^v1,whsec_/, '');
     const wh = new Webhook(cleanSecret);
     const verified = wh.verify(rawBody, headers) as {
-      user: { phone: string };
-      sms: { otp: string };
+      user?: { phone?: unknown };
+      sms?: { otp?: unknown };
     };
 
-    const mobileNo = verified.user.phone.replace(/^\+/, '');
+    const validated = validateSmsHookPayload(verified);
+    if (!validated.ok) {
+      return Response.json({ error: validated.reason }, { status: 400 });
+    }
+
     const res = await fetch('https://control.msg91.com/api/v5/flow/', {
       method: 'POST',
       headers: {
@@ -41,23 +46,21 @@ Deno.serve(async (req: Request) => {
         template_id: msg91TemplateId,
         recipients: [
           {
-            mobiles: mobileNo,
-            var: verified.sms.otp,
+            mobiles: validated.mobileNo,
+            var: validated.otp,
           },
         ],
       }),
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      return Response.json({ error: `MSG91 error: ${errText}` }, { status: 502 });
+      console.error('send-sms-hook: upstream MSG91 HTTP error', res.status);
+      return Response.json({ error: 'SMS delivery failed upstream.' }, { status: 502 });
     }
 
     return Response.json({ ok: true });
   } catch (err) {
-    return Response.json(
-      { error: err instanceof Error ? err.message : 'SMS hook verification failed' },
-      { status: 401 }
-    );
+    console.error('send-sms-hook: verification failed', err instanceof Error ? err.message : 'unknown');
+    return Response.json({ error: 'SMS hook verification failed' }, { status: 401 });
   }
 });

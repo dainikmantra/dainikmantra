@@ -26,6 +26,19 @@ export async function readJsonBody(req: Request): Promise<Record<string, unknown
   }
 }
 
+export function extractBearerToken(req: Request): string | null {
+  const authHeader = req.headers.get('Authorization') ?? '';
+  if (!authHeader.toLowerCase().startsWith('bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  return token.length > 0 ? token : null;
+}
+
+export function sanitizeServerError(raw?: string | null, fallback = 'Operation failed'): string {
+  if (!raw) return fallback;
+  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').trim();
+  return cleaned ? cleaned.slice(0, 200) : fallback;
+}
+
 /** Supabase JS returns errors instead of throwing; make DB failures impossible to ignore. */
 export function mustSucceed<T extends { error: { message: string } | null }>(
   result: T,
