@@ -8,7 +8,7 @@ import {
   mapRazorpayRefundStatus,
   verifyRazorpayPaymentSignature,
 } from '../_shared/razorpay.ts';
-import { json, mustSucceed, preflight, readJsonBody } from '../_shared/http.ts';
+import { extractBearerToken, json, mustSucceed, preflight, readJsonBody, sanitizeServerError } from '../_shared/http.ts';
 
 Deno.serve(async (req: Request) => {
   const early = preflight(req);
@@ -24,9 +24,12 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'Razorpay credentials not configured' }, 503);
   }
 
-  const authHeader = req.headers.get('Authorization') ?? '';
+  const bearer = extractBearerToken(req);
+  if (!bearer) {
+    return json({ error: 'Unauthorized' }, 401);
+  }
   const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-    global: { headers: { Authorization: authHeader } },
+    global: { headers: { Authorization: `Bearer ${bearer}` } },
   });
   const { data: userData, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userData.user) {
@@ -87,7 +90,20 @@ Deno.serve(async (req: Request) => {
     }
 
     if (rzpSub.status !== 'authenticated' && rzpSub.status !== 'active') {
-      return json({ error: `Mandate not authenticated yet (status=${rzpSub.status ?? 'unknown'})` }, 409);
+      return json({ error: 'Mandate not authenticated yet' }, 409);
+    }
+    if (rzpSub.notes?.user_id && rzpSub.notes.user_id !== userData.user.id) {
+      return json({ error: 'Subscription ownership mismatch' }, 403);
+    }
+    const configuredPlanId = Deno.env.get('RAZORPAY_PLAN_ID') ?? '';
+    if (configuredPlanId && rzpSub.plan_id && rzpSub.plan_id !== configuredPlanId) {
+      return json({ error: 'Subscription plan mismatch' }, 409);
+    }
+    if (
+      (rzpPay.status !== 'captured' && rzpPay.status !== 'authorized') ||
+      (rzpPay.currency && rzpPay.currency !== 'INR')
+    ) {
+      return json({ error: 'Authorization payment is not in a valid state' }, 409);
     }
 
     const nowIso = new Date().toISOString();
@@ -109,6 +125,7 @@ Deno.serve(async (req: Request) => {
           next_billing_date: trialEndIso,
           auth_payment_id: paymentId,
           payment_reference: paymentId,
+          razorpay_customer_id: rzpSub.customer_id ?? subRow.razorpay_customer_id,
           mandate_id: rzpPay.token_id ?? subRow.mandate_id,
         })
         .eq('id', subRow.id),
@@ -156,7 +173,10 @@ Deno.serve(async (req: Request) => {
             .from('subscriptions')
             .update({
               auth_refund_status: 'failed',
-              auth_refund_error: refundJson?.error?.description ?? 'Razorpay refund initiation failed',
+              auth_refund_error: sanitizeServerError(
+                refundJson?.error?.description,
+                'Razorpay refund initiation failed'
+              ),
             })
             .eq('id', subRow.id),
           'record refund failure'

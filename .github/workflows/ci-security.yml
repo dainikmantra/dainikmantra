@@ -1,0 +1,54 @@
+name: CI & Security Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Shared unit & security tests
+        run: npm run test:shared
+
+      - name: Edge Function payment & security unit tests
+        run: npm run test:functions
+
+      - name: Production web build
+        run: npm run build:web
+
+      - name: Production dependency audit (advisory)
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Verify no .env or private keys tracked
+        run: |
+          set -e
+          tracked_env=$(git ls-files '*.env' '*.env.local' '.env' '.env.*' ':!:.env.example' ':!:apps/mobile/.env.example')
+          if [ -n "$tracked_env" ]; then
+            echo "ERROR: Tracked env files detected: $tracked_env"
+            exit 1
+          fi
+          if git grep -nE 'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}|rzp_live_[A-Za-z0-9]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----' -- ':!docs/'; then
+            echo "ERROR: Potential credential or private key detected in tracked files."
+            exit 1
+          fi

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, Loader2 } from 'lucide-react';
+import { MIN_NEW_PASSWORD_LENGTH } from '@dainikmantra/shared';
 import { updateUserPassword } from '../services/authService';
 import { useAppState } from '../context/AppStateContext';
 import { useTranslation } from '../i18n';
@@ -18,13 +19,13 @@ export function ResetPasswordPage() {
     e.preventDefault();
     setFeedback(null);
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
       setFeedback({
         type: 'error',
         message:
           language === 'en'
-            ? 'New password must be at least 6 characters.'
-            : 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+            ? `New password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters.`
+            : `नया पासवर्ड कम से कम ${MIN_NEW_PASSWORD_LENGTH} अक्षरों का होना चाहिए।`,
       });
       return;
     }

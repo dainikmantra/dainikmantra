@@ -2,7 +2,7 @@
   "expo": {
     "name": "DainikMantra",
     "slug": "dainikmantra",
-    "version": "1.2.2",
+    "version": "1.2.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dainikmantra",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.dainikmantra.app",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#FFF9F0"
@@ -41,7 +41,20 @@
               "host": "auth"
             },
             {
-              "scheme": "dainikmantra"
+              "scheme": "dainikmantra",
+              "host": "pooja"
+            },
+            {
+              "scheme": "dainikmantra",
+              "host": "jaap"
+            },
+            {
+              "scheme": "dainikmantra",
+              "host": "rashifal"
+            },
+            {
+              "scheme": "dainikmantra",
+              "host": "subscription"
             }
           ],
           "category": [

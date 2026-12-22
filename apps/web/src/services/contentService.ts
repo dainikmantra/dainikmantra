@@ -6,6 +6,7 @@ import {
   POOJA_GUIDES,
   RASHIFAL_DISCLAIMER_HINDI,
   RASHIFAL_LIST,
+  sanitizePostgrestSearch,
   VERIFIED_MANTRAS,
   type AudioItem,
   type BhaktiAudioCategoryKey,
@@ -405,7 +406,7 @@ export async function fetchMantrasPaginated(params: {
       query = query.eq('deity_id', params.deityUuid);
     }
     if (params.search && params.search.trim().length > 0) {
-      const clean = params.search.trim().replace(/[%_]/g, '');
+      const clean = sanitizePostgrestSearch(params.search);
       if (clean.length > 0) {
         query = query.or(
           `title.ilike.%${clean}%,sanskrit_text.ilike.%${clean}%,hindi_meaning.ilike.%${clean}%`

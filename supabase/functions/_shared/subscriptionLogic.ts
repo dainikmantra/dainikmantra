@@ -131,3 +131,38 @@ export function resolveWebhookEventId(
   if (!payload.event || !entityId || !payload.created_at) return null;
   return `${payload.event}:${entityId}:${payload.created_at}`;
 }
+
+/** Rejects cross-environment webhook mutations (test webhook cannot touch live subscription). */
+export function validateWebhookEnvironment(
+  configuredMode: string,
+  subscriptionEnv?: string | null
+): boolean {
+  if (configuredMode !== 'test' && configuredMode !== 'live') return false;
+  if (!subscriptionEnv) return true;
+  return configuredMode === subscriptionEnv;
+}
+
+/** Ensures refund.processed webhooks only mark the ₹1 INR authorization refund as processed. */
+export function isEligibleAuthRefundWebhook(
+  refund?: { id?: string; amount?: number; currency?: string } | null
+): boolean {
+  if (!refund?.id) return false;
+  if (typeof refund.amount === 'number' && refund.amount !== 100) return false;
+  if (refund.currency && refund.currency !== 'INR') return false;
+  return true;
+}
+
+/** Validates verified Send SMS Hook payloads before invoking MSG91. */
+export function validateSmsHookPayload(
+  verified?: { user?: { phone?: unknown }; sms?: { otp?: unknown } } | null
+): { ok: true; mobileNo: string; otp: string } | { ok: false; reason: string } {
+  const phone = typeof verified?.user?.phone === 'string' ? verified.user.phone.trim() : '';
+  const otp = typeof verified?.sms?.otp === 'string' ? verified.sms.otp.trim() : '';
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    return { ok: false, reason: 'Invalid destination phone number.' };
+  }
+  if (!/^\d{4,8}$/.test(otp)) {
+    return { ok: false, reason: 'Invalid OTP payload.' };
+  }
+  return { ok: true, mobileNo: phone.slice(1), otp };
+}

@@ -11,11 +11,13 @@ import {
 } from '../_shared/razorpay.ts';
 import {
   duplicateWebhookAction,
+  isEligibleAuthRefundWebhook,
   nextStatusForWebhookEvent,
   resolveWebhookEventId,
+  validateWebhookEnvironment,
   type SubscriptionStatus,
 } from '../_shared/subscriptionLogic.ts';
-import { mustSucceed } from '../_shared/http.ts';
+import { mustSucceed, sanitizeServerError } from '../_shared/http.ts';
 
 const toIso = (unix?: number | null) => (unix ? new Date(unix * 1000).toISOString() : null);
 
@@ -29,6 +31,7 @@ Deno.serve(async (req: Request) => {
   const webhookSecret = Deno.env.get('RAZORPAY_WEBHOOK_SECRET') ?? '';
   const razorpayKeyId = Deno.env.get('RAZORPAY_KEY_ID') ?? '';
   const razorpayKeySecret = Deno.env.get('RAZORPAY_KEY_SECRET') ?? '';
+  const razorpayMode = Deno.env.get('RAZORPAY_MODE') === 'live' ? 'live' : 'test';
 
   if (!webhookSecret) {
     return Response.json({ error: 'Webhook secret not configured' }, { status: 503 });
@@ -67,6 +70,7 @@ Deno.serve(async (req: Request) => {
     provider: 'razorpay',
     event_id: eventId,
     event_type: eventType,
+    environment: razorpayMode,
     razorpay_subscription_id: subEntity?.id ?? null,
     razorpay_payment_id: payEntity?.id ?? refundEntity?.payment_id ?? null,
     razorpay_refund_id: refundEntity?.id ?? null,
@@ -100,14 +104,14 @@ Deno.serve(async (req: Request) => {
       const { data: current } = mustSucceed(
         await adminClient
           .from('subscriptions')
-          .select('id, subscription_status, auth_refund_id, auth_refund_status')
+          .select('id, environment, subscription_status, auth_refund_id, auth_refund_status')
           .eq('razorpay_subscription_id', subEntity.id)
           .maybeSingle(),
         'load subscription'
       );
 
-      if (!current) {
-        // Unknown subscription (e.g. created outside this app). Record and ignore.
+      if (!current || !validateWebhookEnvironment(razorpayMode, current.environment)) {
+        // Unknown or cross-environment subscription. Record and ignore.
         finalStatus = 'ignored';
       } else {
         const nextStatus = nextStatusForWebhookEvent(
@@ -202,7 +206,11 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-    } else if (eventType === 'refund.processed' && refundEntity?.payment_id) {
+    } else if (
+      eventType === 'refund.processed' &&
+      refundEntity?.payment_id &&
+      isEligibleAuthRefundWebhook(refundEntity)
+    ) {
       mustSucceed(
         await adminClient
           .from('subscriptions')
@@ -212,7 +220,8 @@ Deno.serve(async (req: Request) => {
             auth_refunded_at: new Date().toISOString(),
             auth_refund_error: null,
           })
-          .eq('auth_payment_id', refundEntity.payment_id),
+          .eq('auth_payment_id', refundEntity.payment_id)
+          .eq('environment', razorpayMode),
         'apply refund.processed'
       );
     } else if (eventType === 'refund.failed' && refundEntity?.payment_id) {
@@ -223,7 +232,8 @@ Deno.serve(async (req: Request) => {
             auth_refund_status: 'failed',
             auth_refund_error: 'Razorpay reported refund.failed',
           })
-          .eq('auth_payment_id', refundEntity.payment_id),
+          .eq('auth_payment_id', refundEntity.payment_id)
+          .eq('environment', razorpayMode),
         'apply refund.failed'
       );
     } else {
@@ -248,7 +258,10 @@ Deno.serve(async (req: Request) => {
     console.error('razorpay-webhook processing failed', eventType, message);
     await adminClient
       .from('subscription_webhook_events')
-      .update({ processing_status: 'failed', error_message: message })
+      .update({
+        processing_status: 'failed',
+        error_message: sanitizeServerError(message, 'Webhook processing failed'),
+      })
       .eq('event_id', eventId);
     // Non-2xx makes Razorpay retry; the retry is re-processed because status is 'failed'.
     return Response.json({ error: 'Webhook processing failed' }, { status: 500 });

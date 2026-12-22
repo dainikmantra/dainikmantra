@@ -3,6 +3,7 @@ export * from './types';
 export * from './utils/ist';
 export * from './utils/imageRotation';
 export * from './utils/mediaUrl';
+export * from './utils/security';
 export * from './services/horoscopeService';
 export * from './data/deities';
 export * from './data/deityImages';

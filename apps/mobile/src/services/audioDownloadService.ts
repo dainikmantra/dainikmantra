@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Asset } from 'expo-asset';
-import { resolveMediaUrl, type AudioItem, translateActive } from '@dainikmantra/shared';
+import { resolveMediaUrl, sanitizeDownloadFilename, type AudioItem, translateActive } from '@dainikmantra/shared';
 import { humanizeBackendError } from '../lib/errorMessages';
 import { resolveMobileAudioSource } from '../lib/mediaAssets';
 
@@ -32,7 +32,10 @@ export async function downloadAndSaveMobileAudio(
       if (!targetDir.exists) {
         targetDir.create({ intermediates: true, idempotent: true });
       }
-      const targetFile = new File(targetDir, item.downloadFilename || `${item.id}.wav`);
+      const targetFile = new File(
+        targetDir,
+        sanitizeDownloadFilename(item.downloadFilename, `${item.id}.wav`)
+      );
       const downloaded = await File.downloadFileAsync(src.uri, targetFile, { idempotent: true });
       localFileUri = downloaded.uri;
     } else {
@@ -40,7 +43,10 @@ export async function downloadAndSaveMobileAudio(
       if (!remoteUrl || !/^https?:\/\//i.test(remoteUrl)) {
         return { ok: false, message: translateActive('downloadUrlUnavailable') };
       }
-      const targetFile = new File(Paths.cache, item.downloadFilename || `${item.id}.wav`);
+      const targetFile = new File(
+        Paths.cache,
+        sanitizeDownloadFilename(item.downloadFilename, `${item.id}.wav`)
+      );
       const downloaded = await File.downloadFileAsync(remoteUrl, targetFile, { idempotent: true });
       localFileUri = downloaded.uri;
     }

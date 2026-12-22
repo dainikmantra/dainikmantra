@@ -5,9 +5,12 @@ import test from 'node:test';
 import {
   canStartNewSubscription,
   duplicateWebhookAction,
+  isEligibleAuthRefundWebhook,
   nextStatusForWebhookEvent,
   resolveWebhookEventId,
   validateRazorpayMode,
+  validateSmsHookPayload,
+  validateWebhookEnvironment,
 } from '../_shared/subscriptionLogic.ts';
 import {
   hmacSha256Hex,
@@ -98,4 +101,25 @@ test('₹1 refund guard only refunds a captured ₹1 INR authorization before an
   assert.equal(isEligibleOneRupeeAuthPayment({ ...ok, currency: 'USD' }, 0).ok, false);
   assert.equal(isEligibleOneRupeeAuthPayment(ok, 1).ok, false);
   assert.equal(isEligibleOneRupeeAuthPayment({ ...ok, refund_status: 'full' }, 0).ok, false);
+});
+
+test('webhook environment isolation, ₹1 refund webhook guard, and SMS payload validation', () => {
+  assert.equal(validateWebhookEnvironment('test', 'test'), true);
+  assert.equal(validateWebhookEnvironment('test', 'live'), false);
+  assert.equal(validateWebhookEnvironment('live', 'test'), false);
+  assert.equal(validateWebhookEnvironment('invalid', 'test'), false);
+
+  assert.equal(isEligibleAuthRefundWebhook({ id: 'rfnd_1', amount: 100, currency: 'INR' }), true);
+  assert.equal(isEligibleAuthRefundWebhook({ id: 'rfnd_2', amount: 99900, currency: 'INR' }), false);
+  assert.equal(isEligibleAuthRefundWebhook({ id: 'rfnd_3', amount: 100, currency: 'USD' }), false);
+  assert.equal(isEligibleAuthRefundWebhook(null), false);
+
+  const validSms = validateSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: '123456' } });
+  assert.equal(validSms.ok, true);
+  if (validSms.ok) {
+    assert.equal(validSms.mobileNo, '919876543210');
+    assert.equal(validSms.otp, '123456');
+  }
+  assert.equal(validateSmsHookPayload({ user: { phone: 'not-a-phone' }, sms: { otp: '123456' } }).ok, false);
+  assert.equal(validateSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: 'abc' } }).ok, false);
 });
