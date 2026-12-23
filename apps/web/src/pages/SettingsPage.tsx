@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Globe, ShieldCheck, UserCircle2 } from 'lucide-react';
+import { Bell, Globe, ShieldCheck, Trash2, UserCircle2 } from 'lucide-react';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { useAppState } from '../context/AppStateContext';
 import { useTranslation } from '../i18n';
@@ -13,9 +13,22 @@ export function SettingsPage() {
     updateReminderPrefs,
     vibrationEnabled,
     toggleVibration,
+    deleteAccount,
   } = useAppState();
 
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    const res = await deleteAccount();
+    setDeleting(false);
+    setConfirmingDelete(false);
+    setNotice(res.message);
+    window.scrollTo({ top: 0 });
+  };
 
   const handleLanguageChanged = () => {
     setNotice(t('languageUpdatedInstant'));
@@ -168,6 +181,51 @@ export function SettingsPage() {
             </div>
           </article>
         </div>
+
+        {/* Account deletion */}
+        {user && (
+          <article className="card" style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Trash2 size={20} style={{ color: 'var(--color-secondary)' }} aria-hidden="true" />
+              <h2 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--color-secondary)' }}>
+                {confirmingDelete ? t('deleteAccountConfirmTitle') : t('deleteAccountTitle')}
+              </h2>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text-muted)' }}>
+              {t('deleteAccountDesc')}
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {confirmingDelete ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={deleting}
+                    onClick={() => void handleDeleteAccount()}
+                  >
+                    {deleting ? t('deleteAccountWorking') : t('deleteAccountConfirmBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={deleting}
+                    onClick={() => setConfirmingDelete(false)}
+                  >
+                    {t('cancel')}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  {t('deleteAccountBtn')}
+                </button>
+              )}
+            </div>
+          </article>
+        )}
       </div>
     </section>
   );

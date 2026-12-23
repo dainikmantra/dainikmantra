@@ -3,6 +3,7 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import * as Haptics from 'expo-haptics';
 import NetInfo from '@react-native-community/netinfo';
 import {
+  FEATURES,
   getIstDateContext,
   hasActiveSubscriptionAccess,
   type AppLanguage,
@@ -30,6 +31,7 @@ import {
   logoutUser,
   subscribeAuthStateChange,
 } from '../services/phoneAuthService';
+import { deleteMyAccount } from '../services/accountService';
 import { downloadAndSaveMobileAudio } from '../services/audioDownloadService';
 import { syncDailyReminderSchedules } from '../services/notificationService';
 import {
@@ -40,6 +42,7 @@ import {
   loadSubscriptionCache,
   saveDevSimulationCache,
   saveMobileState,
+  savePendingJaapQueue,
   saveSubscriptionCache,
   type ActiveJaapState,
   type MobilePersistedState,
@@ -102,6 +105,7 @@ interface MobileStateContextValue {
   skipPaywallForSession: () => void;
   resetPaywallSkip: () => void;
   logoutSession: () => Promise<void>;
+  deleteAccount: () => Promise<{ ok: boolean; message: string }>;
   syncPendingNow: () => Promise<void>;
   refreshUserFromCloud: () => Promise<void>;
   refreshSubscription: () => Promise<void>;
@@ -708,6 +712,31 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
     setSyncNotice(null);
   }, [devSimEnabled]);
 
+  const deleteAccount = useCallback(async () => {
+    const currentUser = stateRef.current.user;
+    const res = await deleteMyAccount();
+    if (!res.ok) return res;
+    if (currentUser) {
+      const queue = await loadPendingJaapQueue();
+      const others = queue.filter((item) => item.ownerUserId !== currentUser.id);
+      await savePendingJaapQueue(others);
+      setPendingSyncCount(others.length);
+    }
+    void syncDailyReminderSchedules(DEFAULT_MOBILE_STATE.reminderPrefs).catch(() => {
+      // Cancelling reminders is best-effort; the account itself is already deleted.
+    });
+    // Everything personal goes; only the chosen language stays on the device.
+    setState((prev) => ({
+      ...DEFAULT_MOBILE_STATE,
+      preferredLanguage: prev.preferredLanguage,
+      musicPrefs: prev.musicPrefs,
+    }));
+    setRealSubscription(null);
+    void saveSubscriptionCache(null);
+    setSyncNotice(null);
+    return res;
+  }, []);
+
   const setDevSimulation = useCallback(
     (next: DevSubscriptionSimulationState, refundStatus?: AuthRefundStatus) => {
       if (!devSimEnabled) return;
@@ -1091,7 +1120,9 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   }, [devRefundStatus, devSimEnabled, devSimState, effectiveUser?.id, effectiveUser?.phoneNumber, realSubscription]);
 
   const hasPremiumAccess = useMemo(
-    () => Boolean(effectiveUser && hasActiveSubscriptionAccess(effectiveSubscription)),
+    () =>
+      !FEATURES.paidSubscriptions ||
+      Boolean(effectiveUser && hasActiveSubscriptionAccess(effectiveSubscription)),
     [effectiveSubscription, effectiveUser]
   );
 
@@ -1143,6 +1174,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       skipPaywallForSession,
       resetPaywallSkip,
       logoutSession,
+      deleteAccount,
       syncPendingNow,
       refreshUserFromCloud,
       refreshSubscription,
@@ -1207,6 +1239,7 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
       skipPaywallForSession,
       resetPaywallSkip,
       logoutSession,
+      deleteAccount,
       syncPendingNow,
       refreshUserFromCloud,
       refreshSubscription,

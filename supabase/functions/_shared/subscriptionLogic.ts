@@ -61,6 +61,19 @@ export function canStartNewSubscription(
   return { ok: true };
 }
 
+/** The free trial is offered once per account; `trial_start_date` survives cancellation and expiry. */
+export function isTrialAvailable(row: { trial_start_date?: string | null } | null): boolean {
+  return !row?.trial_start_date;
+}
+
+/** True while Razorpay could still charge the user for this subscription. */
+export function hasBillableSubscription(
+  row: { subscription_status: string; razorpay_subscription_id?: string | null } | null
+): boolean {
+  if (!row?.razorpay_subscription_id) return false;
+  return ['pending', 'trial', 'active', 'halted'].includes(row.subscription_status);
+}
+
 /**
  * Maps a Razorpay subscription webhook event to the next local status.
  * Returns null when the event must not change the status (unknown event, or an
@@ -156,13 +169,15 @@ export function isEligibleAuthRefundWebhook(
 export function validateSmsHookPayload(
   verified?: { user?: { phone?: unknown }; sms?: { otp?: unknown } } | null
 ): { ok: true; mobileNo: string; otp: string } | { ok: false; reason: string } {
-  const phone = typeof verified?.user?.phone === 'string' ? verified.user.phone.trim() : '';
+  // Supabase Auth stores numbers without the leading '+', so accept both forms.
+  const phone =
+    typeof verified?.user?.phone === 'string' ? verified.user.phone.trim().replace(/^\+/, '') : '';
   const otp = typeof verified?.sms?.otp === 'string' ? verified.sms.otp.trim() : '';
-  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+  if (!/^[1-9]\d{7,14}$/.test(phone)) {
     return { ok: false, reason: 'Invalid destination phone number.' };
   }
   if (!/^\d{4,8}$/.test(otp)) {
     return { ok: false, reason: 'Invalid OTP payload.' };
   }
-  return { ok: true, mobileNo: phone.slice(1), otp };
+  return { ok: true, mobileNo: phone, otp };
 }

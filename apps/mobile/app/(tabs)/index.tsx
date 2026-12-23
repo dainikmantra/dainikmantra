@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
+  FEATURES,
   FESTIVAL_GUIDES,
   getActiveFestivalForIstDate,
   getAudioDeityName,
@@ -416,32 +417,34 @@ export default function HomeScreen() {
         )}
 
         {/* Section 7: Daily Rashifal Preview (Protected) */}
-        <LockedFeatureWrapper
-          variant="card"
-          titleHindi={t('lockRashifalTitle')}
-          descriptionHindi={t('lockRashifalDesc')}
-        >
-          <Pressable
-            onPress={() => router.push('/(tabs)/rashifal')}
-            style={COMMON_STYLES.card}
+        {FEATURES.rashifal && (
+          <LockedFeatureWrapper
+            variant="card"
+            titleHindi={t('lockRashifalTitle')}
+            descriptionHindi={t('lockRashifalDesc')}
           >
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[COMMON_STYLES.sectionTitle, { flex: 1 }]}>
-                {t('homeRashifalTitle', {
-                  rashi: getRashiName(myRashi, language),
-                  symbol: myRashi.symbol,
-                })}
+            <Pressable
+              onPress={() => router.push('/(tabs)/rashifal')}
+              style={COMMON_STYLES.card}
+            >
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[COMMON_STYLES.sectionTitle, { flex: 1 }]}>
+                  {t('homeRashifalTitle', {
+                    rashi: getRashiName(myRashi, language),
+                    symbol: myRashi.symbol,
+                  })}
+                </Text>
+                <Ionicons name="chevron-forward" size={20} color={COLORS.secondary} />
+              </View>
+              <Text style={[COMMON_STYLES.bodyText, { marginTop: 8 }]} numberOfLines={3}>
+                {getRashiOverview(myRashi, language)}
               </Text>
-              <Ionicons name="chevron-forward" size={20} color={COLORS.secondary} />
-            </View>
-            <Text style={[COMMON_STYLES.bodyText, { marginTop: 8 }]} numberOfLines={3}>
-              {getRashiOverview(myRashi, language)}
-            </Text>
-            <Text style={[COMMON_STYLES.mutedText, { marginTop: 6, fontSize: 12 }]}>
-              {t('homeRashifalTapHint')}
-            </Text>
-          </Pressable>
-        </LockedFeatureWrapper>
+              <Text style={[COMMON_STYLES.mutedText, { marginTop: 6, fontSize: 12 }]}>
+                {t('homeRashifalTapHint')}
+              </Text>
+            </Pressable>
+          </LockedFeatureWrapper>
+        )}
 
         {/* Section 8: Quick Weekdays + Primary Pooja Link (Protected) */}
         <LockedFeatureWrapper

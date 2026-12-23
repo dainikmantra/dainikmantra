@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
+  FEATURES,
   getActiveFestivalForIstDate,
   getAudioDeityName,
   getAudioTitle,
@@ -583,77 +584,79 @@ export function HomePage() {
       </section>
 
       {/* SECTION 7: DAILY RASHIFAL */}
-      <section className="page-section" style={{ backgroundColor: 'rgba(246, 237, 224, 0.45)' }}>
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">{t('rashifalHeaderTitle')}</h2>
-              <p className="section-subtitle">{t('homeRashifalTapHint')}</p>
+      {FEATURES.rashifal && (
+        <section className="page-section" style={{ backgroundColor: 'rgba(246, 237, 224, 0.45)' }}>
+          <div className="container">
+            <div className="section-header">
+              <div>
+                <h2 className="section-title">{t('rashifalHeaderTitle')}</h2>
+                <p className="section-subtitle">{t('homeRashifalTapHint')}</p>
+              </div>
+              <Link to="/rashifal" className="btn btn-outline btn-sm">
+                {t('viewAll')} <ArrowRight size={16} />
+              </Link>
             </div>
-            <Link to="/rashifal" className="btn btn-outline btn-sm">
-              {t('viewAll')} <ArrowRight size={16} />
-            </Link>
-          </div>
 
-          <div className="card" style={{ marginBottom: 18, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 14 }}>
-            <div style={{ flex: '1 1 280px' }}>
-              <span className="badge" style={{ marginBottom: 6 }}>
-                {myRashi.symbol} {getRashiName(myRashi, language)} (
-                {language === 'en' ? myRashi.nameHindi : myRashi.nameEnglish})
-              </span>
-              <p className="font-hindi" style={{ margin: '6px 0 0', fontSize: '0.96rem' }}>
-                {getRashiOverview(myRashi, language)}
-              </p>
+            <div className="card" style={{ marginBottom: 18, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 14 }}>
+              <div style={{ flex: '1 1 280px' }}>
+                <span className="badge" style={{ marginBottom: 6 }}>
+                  {myRashi.symbol} {getRashiName(myRashi, language)} (
+                  {language === 'en' ? myRashi.nameHindi : myRashi.nameEnglish})
+                </span>
+                <p className="font-hindi" style={{ margin: '6px 0 0', fontSize: '0.96rem' }}>
+                  {getRashiOverview(myRashi, language)}
+                </p>
+              </div>
+              <Link to={`/rashifal/${myRashi.key}`} className="btn btn-primary btn-sm">
+                {t('viewAll')} <ArrowRight size={15} />
+              </Link>
             </div>
-            <Link to={`/rashifal/${myRashi.key}`} className="btn btn-primary btn-sm">
-              {t('viewAll')} <ArrowRight size={15} />
-            </Link>
-          </div>
 
-          <div className="grid-6">
-            {RASHIFAL_LIST.map((rashi) => (
-              <Link
-                key={rashi.key}
-                to={`/rashifal/${rashi.key}`}
-                className="card card-interactive"
-                style={{
-                  padding: 14,
-                  textAlign: 'center',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-              >
-                <span
-                  aria-hidden="true"
+            <div className="grid-6">
+              {RASHIFAL_LIST.map((rashi) => (
+                <Link
+                  key={rashi.key}
+                  to={`/rashifal/${rashi.key}`}
+                  className="card card-interactive"
                   style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: '50%',
-                    backgroundColor: 'var(--color-accent-soft)',
-                    color: 'var(--color-secondary)',
-                    display: 'inline-flex',
+                    padding: 14,
+                    textAlign: 'center',
+                    display: 'flex',
+                    flexDirection: 'column',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.3rem',
-                    fontWeight: 700,
-                    marginBottom: 4,
+                    gap: 4,
                   }}
                 >
-                  {rashi.symbol}
-                </span>
-                <div style={{ fontWeight: 700, color: 'var(--color-secondary)', fontSize: '0.96rem' }}>
-                  {getRashiName(rashi, language)}
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                  {language === 'en' ? rashi.nameHindi : rashi.nameEnglish}
-                </div>
-              </Link>
-            ))}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--color-accent-soft)',
+                      color: 'var(--color-secondary)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1.3rem',
+                      fontWeight: 700,
+                      marginBottom: 4,
+                    }}
+                  >
+                    {rashi.symbol}
+                  </span>
+                  <div style={{ fontWeight: 700, color: 'var(--color-secondary)', fontSize: '0.96rem' }}>
+                    {getRashiName(rashi, language)}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
+                    {language === 'en' ? rashi.nameHindi : rashi.nameEnglish}
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* SECTION 8: DEVOTIONAL MUSIC */}
       <section className="page-section">

@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
       const { data: current } = mustSucceed(
         await adminClient
           .from('subscriptions')
-          .select('id, environment, subscription_status, auth_refund_id, auth_refund_status')
+          .select('id, environment, subscription_status, auth_amount_paise, auth_refund_id, auth_refund_status')
           .eq('razorpay_subscription_id', subEntity.id)
           .maybeSingle(),
         'load subscription'
@@ -120,7 +120,9 @@ Deno.serve(async (req: Request) => {
         );
         const update: Record<string, unknown> = {};
 
-        if (eventType === 'subscription.authenticated' && nextStatus === 'trial') {
+        if (eventType === 'subscription.authenticated' && current.auth_amount_paise === null) {
+          // Checkout without a trial: wait for 'activated' or 'charged' before granting access.
+        } else if (eventType === 'subscription.authenticated' && nextStatus === 'trial') {
           const trialEndIso = toIso(subEntity.start_at);
           Object.assign(update, {
             subscription_status: 'trial',

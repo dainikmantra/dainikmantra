@@ -5,7 +5,9 @@ import test from 'node:test';
 import {
   canStartNewSubscription,
   duplicateWebhookAction,
+  hasBillableSubscription,
   isEligibleAuthRefundWebhook,
+  isTrialAvailable,
   nextStatusForWebhookEvent,
   resolveWebhookEventId,
   validateRazorpayMode,
@@ -122,4 +124,35 @@ test('webhook environment isolation, ₹1 refund webhook guard, and SMS payload 
   }
   assert.equal(validateSmsHookPayload({ user: { phone: 'not-a-phone' }, sms: { otp: '123456' } }).ok, false);
   assert.equal(validateSmsHookPayload({ user: { phone: '+919876543210' }, sms: { otp: 'abc' } }).ok, false);
+});
+
+test('the free trial is offered only once per account', () => {
+  assert.equal(isTrialAvailable(null), true);
+  assert.equal(isTrialAvailable({ trial_start_date: null }), true);
+  assert.equal(isTrialAvailable({ trial_start_date: '2026-12-01T00:00:00Z' }), false);
+});
+
+test('account deletion is blocked only while Razorpay could still charge', () => {
+  const row = (subscription_status, razorpay_subscription_id = 'sub_1') => ({
+    subscription_status,
+    razorpay_subscription_id,
+  });
+  assert.equal(hasBillableSubscription(null), false);
+  assert.equal(hasBillableSubscription(row('active')), true);
+  assert.equal(hasBillableSubscription(row('trial')), true);
+  assert.equal(hasBillableSubscription(row('pending')), true);
+  assert.equal(hasBillableSubscription(row('cancelled')), false);
+  assert.equal(hasBillableSubscription(row('free', null)), false);
+});
+
+test('SMS hook accepts numbers with or without the leading plus', () => {
+  const sms = { otp: '123456' };
+  for (const phone of ['919876543210', '+919876543210']) {
+    assert.deepEqual(validateSmsHookPayload({ user: { phone }, sms }), {
+      ok: true,
+      mobileNo: '919876543210',
+      otp: '123456',
+    });
+  }
+  assert.equal(validateSmsHookPayload({ user: { phone: '0987' }, sms }).ok, false);
 });

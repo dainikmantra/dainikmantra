@@ -2,7 +2,7 @@
 // Deploy only after configuring RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_PLAN_ID, RAZORPAY_MODE.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { AUTH_AUTHORIZATION_AMOUNT_PAISE, TWO_DAY_TRIAL_SECONDS } from '../_shared/razorpay.ts';
-import { canStartNewSubscription, validateRazorpayMode } from '../_shared/subscriptionLogic.ts';
+import { canStartNewSubscription, isTrialAvailable, validateRazorpayMode } from '../_shared/subscriptionLogic.ts';
 import { extractBearerToken, json, mustSucceed, preflight } from '../_shared/http.ts';
 
 Deno.serve(async (req: Request) => {
@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
     const { data: existing } = mustSucceed(
       await adminClient
         .from('subscriptions')
-        .select('subscription_status, trial_end_date, subscription_end_date')
+        .select('subscription_status, trial_start_date, trial_end_date, subscription_end_date')
         .eq('user_id', userId)
         .maybeSingle(),
       'load existing subscription'
@@ -55,6 +55,8 @@ Deno.serve(async (req: Request) => {
       return json({ error: guard.reason }, 409);
     }
 
+    // Returning users pay from day one: no second trial and no ₹1 authorization to refund.
+    const withTrial = isTrialAvailable(existing);
     const startAt = Math.floor(Date.now() / 1000) + TWO_DAY_TRIAL_SECONDS;
     const authBasic = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
 
@@ -70,20 +72,24 @@ Deno.serve(async (req: Request) => {
         total_count: 120,
         quantity: 1,
         customer_notify: 1,
-        start_at: startAt,
-        addons: [
-          {
-            item: {
-              name: 'UPI AutoPay Mandate Authorization (Auto-Refunded After Verification)',
-              amount: AUTH_AUTHORIZATION_AMOUNT_PAISE,
-              currency: 'INR',
-            },
-          },
-        ],
+        ...(withTrial
+          ? {
+              start_at: startAt,
+              addons: [
+                {
+                  item: {
+                    name: 'UPI AutoPay Mandate Authorization (Auto-Refunded After Verification)',
+                    amount: AUTH_AUTHORIZATION_AMOUNT_PAISE,
+                    currency: 'INR',
+                  },
+                },
+              ],
+            }
+          : {}),
         notes: {
           user_id: userId,
           environment: mode.environment,
-          purpose: '1_rupee_mandate_auth_2_day_trial',
+          purpose: withTrial ? '1_rupee_mandate_auth_2_day_trial' : 'monthly_without_trial',
         },
       }),
     });
@@ -102,8 +108,8 @@ Deno.serve(async (req: Request) => {
           subscription_status: 'pending',
           plan_code: 'monthly_999',
           recurring_amount_paise: 99900,
-          auth_amount_paise: AUTH_AUTHORIZATION_AMOUNT_PAISE,
-          auth_refund_status: 'pending',
+          auth_amount_paise: withTrial ? AUTH_AUTHORIZATION_AMOUNT_PAISE : null,
+          auth_refund_status: withTrial ? 'pending' : 'not_applicable',
           auth_refund_id: null,
           auth_refund_error: null,
           environment: mode.environment,
@@ -117,8 +123,9 @@ Deno.serve(async (req: Request) => {
     return json({
       subscriptionId: subJson.id,
       razorpayKeyId,
-      trialStartAtUnix: startAt,
-      authAmountPaise: AUTH_AUTHORIZATION_AMOUNT_PAISE,
+      trialIncluded: withTrial,
+      trialStartAtUnix: withTrial ? startAt : null,
+      authAmountPaise: withTrial ? AUTH_AUTHORIZATION_AMOUNT_PAISE : null,
       mode: mode.environment,
     });
   } catch (err) {

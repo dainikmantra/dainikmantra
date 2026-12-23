@@ -106,6 +106,38 @@ Deno.serve(async (req: Request) => {
       return json({ error: 'Authorization payment is not in a valid state' }, 409);
     }
 
+    // A checkout without a trial has no ₹1 authorization. Access starts only once Razorpay has
+    // charged the first month and marked the subscription active.
+    if (subRow.auth_amount_paise === null) {
+      if (rzpSub.status !== 'active') {
+        return json({ error: 'First payment is still being confirmed' }, 409);
+      }
+      const { data: activated } = mustSucceed(
+        await adminClient
+          .from('subscriptions')
+          .update({
+            subscription_status: 'active',
+            subscription_start_date: rzpSub.current_start
+              ? new Date(rzpSub.current_start * 1000).toISOString()
+              : new Date().toISOString(),
+            subscription_end_date: rzpSub.current_end
+              ? new Date(rzpSub.current_end * 1000).toISOString()
+              : null,
+            next_billing_date: rzpSub.charge_at
+              ? new Date(rzpSub.charge_at * 1000).toISOString()
+              : null,
+            payment_reference: paymentId,
+            razorpay_customer_id: rzpSub.customer_id ?? subRow.razorpay_customer_id,
+            mandate_id: rzpPay.token_id ?? subRow.mandate_id,
+          })
+          .eq('id', subRow.id)
+          .select('*')
+          .single(),
+        'activate subscription without trial'
+      );
+      return json({ subscription: activated });
+    }
+
     const nowIso = new Date().toISOString();
     const trialEndIso = rzpSub.start_at
       ? new Date(rzpSub.start_at * 1000).toISOString()

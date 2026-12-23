@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  FEATURES,
   RASHIFAL_LIST,
   SUPPORTED_LANGUAGES,
   formatSubscriptionStatus,
@@ -205,32 +206,34 @@ export default function ProfileScreen() {
         </View>
 
         {/* Subscription Status & Management Card */}
-        <View style={COMMON_STYLES.card}>
-          <View style={styles.rowBetween}>
-            <View style={{ flex: 1 }}>
-              <Text style={COMMON_STYLES.sectionTitle}>{t('profileSubscriptionTitle')}</Text>
-              <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
-                {t('profileStatusPrefix')}{' '}
-                {subscription
-                  ? formatSubscriptionStatus(subscription.subscriptionStatus, language)
-                  : t('profileFreePreview')}
-                {subscription?.isSimulated ? ' (Dev Sim)' : ''}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => router.push(user ? '/subscription' : '/auth')}
-              style={hasPremiumAccess ? COMMON_STYLES.outlineBtn : COMMON_STYLES.primaryBtn}
-            >
-              <Text
-                style={
-                  hasPremiumAccess ? COMMON_STYLES.outlineBtnText : COMMON_STYLES.primaryBtnText
-                }
+        {FEATURES.paidSubscriptions && (
+          <View style={COMMON_STYLES.card}>
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1 }}>
+                <Text style={COMMON_STYLES.sectionTitle}>{t('profileSubscriptionTitle')}</Text>
+                <Text style={[COMMON_STYLES.mutedText, { marginTop: 4 }]}>
+                  {t('profileStatusPrefix')}{' '}
+                  {subscription
+                    ? formatSubscriptionStatus(subscription.subscriptionStatus, language)
+                    : t('profileFreePreview')}
+                  {subscription?.isSimulated ? ' (Dev Sim)' : ''}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => router.push(user ? '/subscription' : '/auth')}
+                style={hasPremiumAccess ? COMMON_STYLES.outlineBtn : COMMON_STYLES.primaryBtn}
               >
-                {hasPremiumAccess ? t('profileManageBtn') : t('profileUnlockBtn')}
-              </Text>
-            </Pressable>
+                <Text
+                  style={
+                    hasPremiumAccess ? COMMON_STYLES.outlineBtnText : COMMON_STYLES.primaryBtnText
+                  }
+                >
+                  {hasPremiumAccess ? t('profileManageBtn') : t('profileUnlockBtn')}
+                </Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Preferences Card */}
         <View style={COMMON_STYLES.card}>
@@ -262,20 +265,24 @@ export default function ProfileScreen() {
             ))}
           </View>
 
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('profileRashiLabel')}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rowGap}>
-            {RASHIFAL_LIST.map((r) => (
-              <Pressable
-                key={r.key}
-                onPress={() => setSelectedRashi(r.key)}
-                style={[styles.chip, selectedRashi === r.key && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, selectedRashi === r.key && { color: '#FFFFFF' }]}>
-                  {r.symbol} {getRashiName(r, language)}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          {FEATURES.rashifal && (
+            <>
+              <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('profileRashiLabel')}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rowGap}>
+                {RASHIFAL_LIST.map((r) => (
+                  <Pressable
+                    key={r.key}
+                    onPress={() => setSelectedRashi(r.key)}
+                    style={[styles.chip, selectedRashi === r.key && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, selectedRashi === r.key && { color: '#FFFFFF' }]}>
+                      {r.symbol} {getRashiName(r, language)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </>
+          )}
 
           <Pressable onPress={handleSavePrefs} style={[COMMON_STYLES.primaryBtn, { marginTop: 14 }]}>
             <Text style={COMMON_STYLES.primaryBtnText}>{t('profileSavePrefsBtn')}</Text>

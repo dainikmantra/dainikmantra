@@ -11,6 +11,9 @@ These functions prepare the production-grade backend architecture for:
 
 > **Current Status:** Scaffolds prepared in version control only. **NOT deployed or connected to live/test Razorpay or MSG91 credentials yet**, pending your credential configuration (`supabase secrets set`) and Test Mode verification approval.
 
+3. **Account deletion**
+   - `delete-account`: deletes the signed-in user's own account. It needs no extra secrets, and the delete button in both apps works only after it is deployed (`supabase functions deploy delete-account`).
+
 ## Required Edge Function Secrets (Set Later When Approved)
 - `RAZORPAY_KEY_ID` (Test Mode `rzp_test_...`)
 - `RAZORPAY_KEY_SECRET` (Test Mode secret — never expose to mobile/web clients)
