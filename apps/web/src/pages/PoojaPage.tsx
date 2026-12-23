@@ -121,46 +121,22 @@ export function PoojaPage() {
           </Link>
         </div>
 
-        {/* Step 1: 7 Weekday Cards */}
-        <div className="grid-7" style={{ marginBottom: 22 }}>
+        {/* Step 1: 7 weekday pills (same as the Android app) */}
+        <div className="h-scroll" style={{ marginBottom: 16 }} role="tablist" aria-label={t('poojaHeaderTitle')}>
           {WEEKDAYS.map((day) => {
             const isSelected = day.key === selectedDay;
             const isToday = day.key === ist.weekdayKey;
-            const options = getDeitiesForWeekday(day.key);
-            const lead = options[0]?.deity;
             return (
               <button
                 key={day.key}
                 type="button"
+                role="tab"
+                aria-selected={isSelected}
                 onClick={() => handleSelectWeekday(day.key)}
-                className="card card-interactive"
-                style={{
-                  padding: 14,
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 8,
-                  borderColor: isSelected ? 'var(--color-primary)' : undefined,
-                  borderWidth: isSelected ? 2 : 1,
-                  backgroundColor: isSelected ? '#FFF4E4' : 'var(--color-card)',
-                }}
+                className={`chip ${isSelected ? 'active' : ''}`}
+                style={{ padding: '9px 14px' }}
               >
-                <span className={`badge ${isToday ? '' : 'badge-soft'}`} style={{ fontSize: '0.75rem' }}>
-                  {getWeekdayName(day, language)} {isToday ? t('poojaTodaySuffix') : ''}
-                </span>
-                {lead && (
-                  <DeityPortrait
-                    deityId={lead.id}
-                    theme={lead.theme}
-                    deityNameHindi={getDeityName(lead, language)}
-                    variant="thumb"
-                  />
-                )}
-                <span style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--color-secondary)' }}>
-                  {options.length} {language === 'en' ? 'options' : 'देव विकल्प'}
-                </span>
+                {getWeekdayName(day, language)} {isToday ? t('poojaTodaySuffix') : ''}
               </button>
             );
           })}
@@ -181,7 +157,7 @@ export function PoojaPage() {
             {getWeekdaySummary(weekdayInfo, language)}
           </p>
 
-          <div className="grid-3">
+          <div className="grid-3 h-scroll-mobile">
             {deityOptions.map(({ relation, deity }) => {
               const isSelected = activeDeity?.id === deity.id;
               return (
@@ -217,7 +193,7 @@ export function PoojaPage() {
                     </div>
                   </div>
 
-                  <p className="font-hindi" style={{ margin: 0, fontSize: '0.92rem' }}>
+                  <p className="font-hindi hide-mobile" style={{ margin: 0, fontSize: '0.92rem' }}>
                     {getRelationContext(relation, language)}
                   </p>
 
@@ -230,7 +206,7 @@ export function PoojaPage() {
                       <Flame size={15} />
                       {isSelected ? t('poojaSelectGuideTitle') : t('homeViewPoojaBtn')}
                     </button>
-                    <Link to={`/mantras?deity=${deity.id}`} className="btn btn-outline btn-sm">
+                    <Link to={`/mantras?deity=${deity.id}`} className="btn btn-outline btn-sm hide-mobile">
                       <BookOpen size={15} /> {t('homeViewMantrasBtn')}
                     </Link>
                   </div>

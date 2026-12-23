@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Menu, Settings, User, X } from 'lucide-react';
+import { Menu, Music, Settings, Sparkles, User, X } from 'lucide-react';
 import { FEATURES, type TranslationKey } from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useTranslation } from '../i18n';
@@ -13,6 +13,13 @@ const HEADER_LINKS: Array<{ to: string; key: TranslationKey; end?: boolean }> = 
   { to: '/jaap', key: 'navJaap' },
   ...(FEATURES.rashifal ? [{ to: '/rashifal', key: 'navRashifal' as const }] : []),
   { to: '/music', key: 'navMusic' },
+];
+
+/** Shortcut icons shown in the app-style header on phones and tablets (same as the Android app). */
+const APP_ICON_LINKS: Array<{ to: string; key: TranslationKey; Icon: typeof Music }> = [
+  { to: '/deities', key: 'navDeities', Icon: Sparkles },
+  { to: '/music', key: 'navMusic', Icon: Music },
+  { to: '/settings', key: 'navSettings', Icon: Settings },
 ];
 
 export function Header() {
@@ -31,6 +38,14 @@ export function Header() {
           />
         </Link>
 
+        <Link to="/" className="app-brand" aria-label={t('navHome')}>
+          <img src="/images/icon-192.png" alt="" className="app-brand-logo" width={38} height={38} />
+          <span className="app-brand-text">
+            <span className="app-brand-name">{t('brandName')}</span>
+            <span className="app-brand-tagline font-hindi">{t('brandTagline')}</span>
+          </span>
+        </Link>
+
         <nav className="desktop-nav" aria-label={t('a11yPrimaryNav')}>
           {HEADER_LINKS.map((item) => (
             <NavLink
@@ -45,9 +60,21 @@ export function Header() {
         </nav>
 
         <div className="header-actions">
+          {APP_ICON_LINKS.map(({ to, key, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) => `app-icon-btn ${isActive ? 'active' : ''}`}
+              aria-label={t(key)}
+              title={t(key)}
+            >
+              <Icon size={20} />
+            </NavLink>
+          ))}
+
           <Link
             to="/settings"
-            className="btn btn-soft btn-sm"
+            className="btn btn-soft btn-sm header-desktop-only"
             aria-label={t('navSettings')}
             title={t('navSettings')}
             onClick={() => setMenuOpen(false)}
@@ -57,7 +84,7 @@ export function Header() {
 
           <Link
             to={user ? '/profile' : '/auth'}
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline btn-sm header-desktop-only"
             onClick={() => setMenuOpen(false)}
           >
             <User size={18} />
