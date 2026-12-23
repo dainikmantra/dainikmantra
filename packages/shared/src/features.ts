@@ -13,5 +13,5 @@ export interface FeatureFlags {
 
 export const FEATURES: Readonly<FeatureFlags> = {
   paidSubscriptions: false,
-  rashifal: false,
+  rashifal: true,
 };
