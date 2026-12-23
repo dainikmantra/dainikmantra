@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, Settings, User, X } from 'lucide-react';
-import type { TranslationKey } from '@dainikmantra/shared';
+import { FEATURES, type TranslationKey } from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useTranslation } from '../i18n';
 
@@ -11,7 +11,7 @@ const HEADER_LINKS: Array<{ to: string; key: TranslationKey; end?: boolean }> = 
   { to: '/deities', key: 'navDeities' },
   { to: '/mantras', key: 'navMantras' },
   { to: '/jaap', key: 'navJaap' },
-  { to: '/rashifal', key: 'navRashifal' },
+  ...(FEATURES.rashifal ? [{ to: '/rashifal', key: 'navRashifal' as const }] : []),
   { to: '/music', key: 'navMusic' },
 ];
 

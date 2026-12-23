@@ -4,6 +4,7 @@ import { Bell, Heart, LogIn, LogOut, RefreshCw, Settings, Sparkles, User } from 
 import {
   getMantraDeityName,
   getMantraTitle,
+  FEATURES,
   getRashiName,
   RASHIFAL_LIST,
   SUPPORTED_LANGUAGES,
@@ -195,23 +196,25 @@ export function ProfilePage() {
               </div>
             )}
 
-            <div>
-              <label htmlFor="profile-rashi" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                {t('profileRashiLabel')}
-              </label>
-              <select
-                id="profile-rashi"
-                className="select-field"
-                value={selectedRashi}
-                onChange={(e) => setSelectedRashi(e.target.value as RashiKey)}
-              >
-                {RASHIFAL_LIST.map((r) => (
-                  <option key={r.key} value={r.key}>
-                    {r.symbol} {getRashiName(r, language)} ({language === 'en' ? r.nameHindi : r.nameEnglish})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {FEATURES.rashifal && (
+              <div>
+                <label htmlFor="profile-rashi" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
+                  {t('profileRashiLabel')}
+                </label>
+                <select
+                  id="profile-rashi"
+                  className="select-field"
+                  value={selectedRashi}
+                  onChange={(e) => setSelectedRashi(e.target.value as RashiKey)}
+                >
+                  {RASHIFAL_LIST.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.symbol} {getRashiName(r, language)} ({language === 'en' ? r.nameHindi : r.nameEnglish})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label htmlFor="profile-lang" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>

@@ -7,10 +7,12 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   buildDemoHoroscopeStore,
+  FEATURES,
   getAdjacentHoroscopeDates,
   getHoroscopeSignForDateIst,
   getIstDateContext,
@@ -34,7 +36,11 @@ import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { fetchRashifalByDateIst } from '../../src/services/contentService';
 
-export default function RashifalScreen() {
+export default function RashifalRoute() {
+  return FEATURES.rashifal ? <RashifalScreen /> : <Redirect href="/(tabs)" />;
+}
+
+function RashifalScreen() {
   const { language, t } = useTranslation();
   const { selectedRashi, setSelectedRashi } = useMobileState();
   const ist = getIstDateContext();

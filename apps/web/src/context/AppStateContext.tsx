@@ -23,15 +23,18 @@ import {
   logoutUser,
   subscribeAuthStateChange,
 } from '../services/authService';
+import { deleteMyAccount } from '../services/accountService';
 import {
   fetchCloudUserState,
   flushPendingJaapSessions,
   loadPendingJaapQueue,
+  savePendingJaapQueue,
   syncFavouriteMantra,
   syncJaapSessionToCloud,
   syncProfileAndPreferences,
 } from '../services/userSyncService';
 import {
+  DEFAULT_APP_STATE,
   loadPersistedAppState,
   savePersistedAppState,
   type ActiveJaapState,
@@ -77,6 +80,7 @@ interface AppStateContextValue {
   reminderPrefs: ReminderPreferences;
   dailyDarshanCache: DailyDarshanCache | null;
   logoutSession: () => Promise<void>;
+  deleteAccount: () => Promise<{ ok: boolean; message: string }>;
   syncPendingNow: () => Promise<void>;
   updatePreferences: (prefs: { fullName?: string; preferredLanguage?: AppLanguage; selectedRashi?: RashiKey }) => void;
   setLanguage: (language: AppLanguage) => void;
@@ -645,6 +649,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setSyncNotice(null);
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    const currentUser = stateRef.current.user;
+    const res = await deleteMyAccount();
+    if (!res.ok) return res;
+    if (currentUser) {
+      const others = loadPendingJaapQueue().filter((item) => item.ownerUserId !== currentUser.id);
+      savePendingJaapQueue(others);
+      setPendingSyncCount(others.length);
+    }
+    // Everything personal goes; only the chosen language stays in this browser.
+    setState((prev) => ({
+      ...DEFAULT_APP_STATE,
+      preferredLanguage: prev.preferredLanguage,
+      musicPrefs: prev.musicPrefs,
+    }));
+    setSyncNotice(null);
+    return res;
+  }, []);
+
   useEffect(() => {
     document.documentElement.lang = state.preferredLanguage;
   }, [state.preferredLanguage]);
@@ -1038,6 +1061,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         reminderPrefs: state.reminderPrefs,
         dailyDarshanCache: state.dailyDarshanCache,
         logoutSession,
+        deleteAccount,
         syncPendingNow,
         updatePreferences,
         setLanguage,

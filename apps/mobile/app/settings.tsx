@@ -1,12 +1,20 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, Pressable, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, Text, Pressable, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatSubscriptionStatus } from '@dainikmantra/shared';
+import { FEATURES, formatSubscriptionStatus } from '@dainikmantra/shared';
 import { useMobileState } from '../src/context/MobileStateContext';
 import { useTranslation } from '../src/i18n';
 import { LanguageSelectorCard } from '../src/components/settings/LanguageSelectorCard';
 import { COLORS, RADIUS } from '../src/lib/theme';
+import { requestNotificationPermission } from '../src/services/notificationService';
+
+const LEGAL_LINKS = [
+  { page: 'privacy', label: 'footerInfoPrivacy' },
+  { page: 'terms', label: 'footerInfoTerms' },
+  { page: 'contact', label: 'footerInfoContact' },
+  { page: 'about', label: 'footerInfoAbout' },
+] as const;
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -18,17 +26,42 @@ export default function SettingsScreen() {
     updateReminderPrefs,
     vibrationEnabled,
     toggleVibration,
+    deleteAccount,
   } = useMobileState();
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const handleLanguageSelect = () => {
     setNotice(t('languageUpdatedInstant'));
   };
 
   const handleReminderToggle = async (field: 'dailyPoojaEnabled' | 'dailyMantraEnabled', value: boolean) => {
+    if (value && !(await requestNotificationPermission())) {
+      setNotice(t('profilePermissionDenied'));
+      return;
+    }
     const err = await updateReminderPrefs({ [field]: value });
     setNotice(err ?? t('settingsNotificationsSaved'));
+  };
+
+  const runDeleteAccount = async () => {
+    setDeleting(true);
+    const res = await deleteAccount();
+    setDeleting(false);
+    setNotice(null);
+    Alert.alert(t('deleteAccountTitle'), res.message);
+  };
+
+  const confirmDeleteAccount = () => {
+    Alert.alert(t('deleteAccountConfirmTitle'), t('deleteAccountDesc'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('deleteAccountConfirmBtn'),
+        style: 'destructive',
+        onPress: () => void runDeleteAccount(),
+      },
+    ]);
   };
 
   return (
@@ -109,9 +142,11 @@ export default function SettingsScreen() {
                   ? user.email
                   : t('profileGuestAndroidDesc')}
             </Text>
-            <Text style={styles.accountStatus}>
-              {t('subStatusLabel')}: {formatSubscriptionStatus(subscription?.subscriptionStatus ?? 'free', language)}
-            </Text>
+            {FEATURES.paidSubscriptions && (
+              <Text style={styles.accountStatus}>
+                {t('subStatusLabel')}: {formatSubscriptionStatus(subscription?.subscriptionStatus ?? 'free', language)}
+              </Text>
+            )}
             <View style={styles.rowBtns}>
               <Pressable
                 onPress={() => router.push(user ? '/(tabs)/profile' : '/auth')}
@@ -121,12 +156,14 @@ export default function SettingsScreen() {
                   {user ? t('settingsOpenProfileBtn') : t('navLoginRegister')}
                 </Text>
               </Pressable>
-              <Pressable
-                onPress={() => router.push('/subscription')}
-                style={styles.primaryBtn}
-              >
-                <Text style={styles.primaryBtnText}>{t('settingsManageSubBtn')}</Text>
-              </Pressable>
+              {FEATURES.paidSubscriptions && (
+                <Pressable
+                  onPress={() => router.push('/subscription')}
+                  style={styles.primaryBtn}
+                >
+                  <Text style={styles.primaryBtnText}>{t('settingsManageSubBtn')}</Text>
+                </Pressable>
+              )}
             </View>
           </View>
         </View>
@@ -138,8 +175,40 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.card}>
             <Text style={styles.privacyText}>{t('settingsPrivacyDesc')}</Text>
+            {LEGAL_LINKS.map(({ page, label }) => (
+              <Pressable
+                key={page}
+                onPress={() => router.push({ pathname: '/legal/[page]', params: { page } })}
+                style={styles.linkRow}
+                accessibilityRole="link"
+              >
+                <Text style={styles.switchLabel}>{t(label)}</Text>
+                <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
+              </Pressable>
+            ))}
           </View>
         </View>
+
+        {user && (
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHeaderRow}>
+              <Ionicons name="trash-outline" size={19} color={COLORS.error} />
+              <Text style={styles.sectionTitle}>{t('deleteAccountTitle')}</Text>
+            </View>
+            <View style={styles.card}>
+              <Text style={styles.privacyText}>{t('deleteAccountDesc')}</Text>
+              <Pressable
+                onPress={confirmDeleteAccount}
+                disabled={deleting}
+                style={[styles.dangerBtn, deleting && { opacity: 0.6 }]}
+              >
+                <Text style={styles.dangerBtnText}>
+                  {deleting ? t('deleteAccountWorking') : t('deleteAccountBtn')}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
       </ScrollView>
     </>
   );
@@ -266,6 +335,26 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  dangerBtn: {
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.error,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  dangerBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.error,
   },
   privacyText: {
     fontSize: 13,

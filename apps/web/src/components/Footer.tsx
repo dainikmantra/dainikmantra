@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { FEATURES } from '@dainikmantra/shared';
 import { useTranslation } from '../i18n';
 
 export function Footer() {
@@ -42,7 +43,9 @@ export function Footer() {
               {t('footerExploreHeading')}
             </h3>
             <ul className="footer-links">
-              <li><Link to="/rashifal">{t('footerExploreRashifal')}</Link></li>
+              {FEATURES.rashifal && (
+                <li><Link to="/rashifal">{t('footerExploreRashifal')}</Link></li>
+              )}
               <li><Link to="/music">{t('footerExploreMusic')}</Link></li>
               <li><Link to="/settings">{t('footerExploreSettings')}</Link></li>
               <li><Link to="/auth">{t('footerExploreAuth')}</Link></li>

@@ -4,6 +4,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FEATURES } from '@dainikmantra/shared';
 import { FullAudioModal } from '../src/components/FullAudioModal';
 import { MiniAudioBar } from '../src/components/MiniAudioBar';
 import { ContentProvider } from '../src/context/ContentContext';
@@ -55,7 +56,8 @@ function SubscriptionRouterShell() {
 
     if (!user) {
       autoRoutedAuthUserRef.current = null;
-      if (pathname === '/' && !hasSkippedPaywall) {
+      // While the app is free, signing in is optional and never forced on launch.
+      if (FEATURES.paidSubscriptions && pathname === '/' && !hasSkippedPaywall) {
         router.replace('/auth');
       }
       return;
@@ -211,6 +213,7 @@ function SubscriptionRouterShell() {
         <Stack.Screen name="deities/index" options={{ title: t('deitiesHeaderTitle') }} />
         <Stack.Screen name="deities/[slug]" options={{ title: t('deityPoojaMethodTitle') }} />
         <Stack.Screen name="music" options={{ title: t('musicHeaderTitle') }} />
+        <Stack.Screen name="legal/[page]" options={{ title: t('footerInfoHeading') }} />
         <Stack.Screen name="settings" options={{ title: t('settingsTitle') }} />
       </Stack>
 

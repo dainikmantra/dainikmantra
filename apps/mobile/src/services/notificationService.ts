@@ -1,4 +1,4 @@
-import { translateActive } from '@dainikmantra/shared';
+import { addMinutesToClock, translateActive } from '@dainikmantra/shared';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { ReminderPreferences } from '@dainikmantra/shared';
@@ -74,6 +74,8 @@ export async function syncDailyReminderSchedules(
   }
 
   if (prefs.dailyMantraEnabled) {
+    // Five minutes after the pooja reminder, carrying into the next hour when needed.
+    const mantraAt = addMinutesToClock(hour, minute, 5);
     await Notifications.scheduleNotificationAsync({
       content: {
         title: translateActive('reminderMantraTitle'),
@@ -82,8 +84,8 @@ export async function syncDailyReminderSchedules(
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         channelId: Platform.OS === 'android' ? 'daily-sadhana' : undefined,
-        hour,
-        minute: (minute + 5) % 60,
+        hour: mantraAt.hour,
+        minute: mantraAt.minute,
       },
     });
   }

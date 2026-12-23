@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FEATURES } from '@dainikmantra/shared';
 import { useTranslation } from '../../src/i18n';
 import { COLORS } from '../../src/lib/theme';
 
@@ -61,6 +62,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="rashifal"
         options={{
+          href: FEATURES.rashifal ? undefined : null,
           title: t('navRashifal'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="sunny-outline" size={size} color={typeof color === 'string' ? color : COLORS.primary} />

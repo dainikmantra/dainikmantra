@@ -16,3 +16,6 @@ export * from './data/music';
 export * from './data/audioLibrary';
 export * from './i18n';
 export type * from './database.types';
+export * from './features';
+export * from './utils/time';
+export * from './data/legal';

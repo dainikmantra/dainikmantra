@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { hasActiveSubscriptionAccess } from '@dainikmantra/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { OTPVerificationScreen } from '../src/components/auth/OTPVerificationScreen';
 import { PhoneLoginScreen } from '../src/components/auth/PhoneLoginScreen';
@@ -26,7 +25,7 @@ export default function AuthScreen() {
   const { language, setLanguage, t } = useTranslation();
   const {
     user,
-    subscription,
+    hasPremiumAccess,
     subscriptionLoading,
     devSimEnabled,
     skipPaywallForSession,
@@ -48,12 +47,12 @@ export default function AuthScreen() {
   // Post-authentication routing according to subscription state
   useEffect(() => {
     if (!user || subscriptionLoading) return;
-    if (hasActiveSubscriptionAccess(subscription)) {
+    if (hasPremiumAccess) {
       router.replace('/(tabs)');
     } else {
       router.replace('/subscription');
     }
-  }, [router, subscription, subscriptionLoading, user]);
+  }, [hasPremiumAccess, router, subscriptionLoading, user]);
 
   // 60-second OTP resend countdown
   useEffect(() => {

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const fs = require('node:fs');
 const path = require('node:path');
 const {
+  addMinutesToClock,
   AARTI_CATALOG,
   AUDIO_LIBRARY,
   BHAKTI_AUDIO_CATEGORIES,
@@ -52,6 +54,9 @@ const {
   getActiveLanguage,
   normalizeLanguage,
   translations,
+  getLegalPage,
+  isLegalPageKey,
+  LEGAL_PAGE_KEYS,
   VERIFIED_MANTRAS,
   WEEKDAYS,
   formatSubscriptionStatus,
@@ -455,4 +460,43 @@ test('Security utilities neutralize PostgREST delimiters, open redirects, and pa
   assert.equal(sanitizeDownloadFilename('../../etc/passwd'), 'passwd');
   assert.equal(sanitizeDownloadFilename('aarti/shiva\\om..wav', 'fallback.wav'), 'om.wav');
   assert.equal(sanitizeDownloadFilename('..', 'safe.wav'), 'safe.wav');
+});
+
+test('Reminder offset carries into the next hour and wraps past midnight', () => {
+  assert.deepEqual(addMinutesToClock(6, 30, 5), { hour: 6, minute: 35 });
+  assert.deepEqual(addMinutesToClock(6, 58, 5), { hour: 7, minute: 3 });
+  assert.deepEqual(addMinutesToClock(23, 57, 5), { hour: 0, minute: 2 });
+});
+
+test('Every legal page has matching Hindi and English sections', () => {
+  for (const key of LEGAL_PAGE_KEYS) {
+    const hi = getLegalPage(key, 'hi');
+    const en = getLegalPage(key, 'en');
+    assert.ok(hi.title && en.title);
+    assert.deepEqual(
+      hi.sections.map((x) => [Boolean(x.heading), x.paragraphs.length]),
+      en.sections.map((x) => [Boolean(x.heading), x.paragraphs.length]),
+      `Section mismatch on ${key}`
+    );
+  }
+  assert.equal(isLegalPageKey('privacy'), true);
+  assert.equal(isLegalPageKey('toString'), false);
+});
+
+test('App screens never render a translation that needs values without passing them', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  const files = ['apps/web/src', 'apps/mobile/app', 'apps/mobile/src'].flatMap((dir) =>
+    fs
+      .readdirSync(path.join(root, dir), { recursive: true })
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => path.join(root, dir, name))
+  );
+  assert.ok(files.length > 50);
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
+    for (const [, key] of source.matchAll(/\b(?:t|translateActive)\('(\w+)'\)/g)) {
+      const template = `${translations.hi[key] ?? ''}${translations.en[key] ?? ''}`;
+      assert.ok(!template.includes('{{'), `${path.basename(file)}: t('${key}') is missing its values`);
+    }
+  }
 });

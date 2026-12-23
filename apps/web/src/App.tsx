@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import type { TranslationKey } from '@dainikmantra/shared';
+import { FEATURES, type TranslationKey } from '@dainikmantra/shared';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppStateProvider } from './context/AppStateContext';
@@ -49,6 +49,7 @@ const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   contact: 'contactTitle',
   privacy: 'privacyTitle',
   terms: 'termsTitle',
+  'delete-account': 'deleteAccountTitle',
 };
 
 /** Keeps document.title in the selected language for every route (tabs, history, SEO). */
@@ -110,8 +111,12 @@ export function App() {
                   <Route path="/mantras/:slug" element={<MantraRoute />} />
                   <Route path="/jaap" element={<JaapCounterPage />} />
                   <Route path="/jaap/:mantraSlug" element={<JaapCounterPage />} />
-                  <Route path="/rashifal" element={<RashifalPage />} />
-                  <Route path="/rashifal/:sign" element={<RashifalPage />} />
+                  {FEATURES.rashifal && (
+                    <>
+                      <Route path="/rashifal" element={<RashifalPage />} />
+                      <Route path="/rashifal/:sign" element={<RashifalPage />} />
+                    </>
+                  )}
                   <Route path="/music" element={<MusicPage />} />
                   <Route path="/auth" element={<AuthPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -128,6 +133,7 @@ export function App() {
                   <Route path="/contact" element={<InfoPage page="contact" />} />
                   <Route path="/privacy" element={<InfoPage page="privacy" />} />
                   <Route path="/terms" element={<InfoPage page="terms" />} />
+                  <Route path="/delete-account" element={<InfoPage page="delete-account" />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </Suspense>
