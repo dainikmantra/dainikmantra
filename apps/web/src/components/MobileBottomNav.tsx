@@ -26,7 +26,7 @@ export function MobileBottomNav() {
             end={end}
             className={({ isActive }) => `bottom-tab ${isActive ? 'active' : ''}`}
           >
-            <Icon size={20} />
+            <Icon size={22} strokeWidth={1.9} />
             <span>{t(key)}</span>
           </NavLink>
         ))}

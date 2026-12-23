@@ -355,7 +355,7 @@ export function MusicPage() {
                     onClick={() => handleDownload(activeAudioItem)}
                     className="btn btn-outline btn-sm"
                   >
-                    <Download size={15} /> {t('musicDownloadAudioBtn')} ({activeAudioItem.downloadFilename})
+                    <Download size={15} /> {t('musicDownloadAudioBtn')}
                   </button>
                 )}
               </div>
