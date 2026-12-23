@@ -105,7 +105,7 @@ const hi = {
   homePauseBtn: 'रोकें',
   homeFullPlayerBtn: 'फुल प्लेयर',
   homeRashifalTitle: 'दैनिक राशिफल — {{rashi}} ({{symbol}})',
-  homeRashifalTapHint: 'सभी 12 राशियाँ देखने के लिए स्पर्श करें (पारंपरिक डेमो मार्गदर्शन)',
+  homeRashifalTapHint: 'सभी 12 राशियाँ देखने के लिए स्पर्श करें',
   homeWeekdaysTitle: 'सप्ताह के 7 वार एवं प्रमुख पर्व',
   homePrimaryGuideLabel: 'आज की प्रमुख विधि: {{title}}',
   homeFestivalsLabel: 'प्रमुख पर्व: {{list}}',
@@ -447,7 +447,7 @@ const hi = {
   contentLoadIssue: 'डेटा लोड करने में समस्या: {{error}}',
   contentServerUnreachable: 'सर्वर से संपर्क नहीं हो सका ({{error}}) — ऑफ़लाइन संग्रह सक्रिय है।',
   contentOfflineActive: 'इंटरनेट अनुपलब्ध — स्थानीय भक्ति संग्रह सक्रिय है।',
-  rashifalLoadFallback: 'राशिफल लोड नहीं हो सका। पारंपरिक डेमो राशिफल दिखाया जा रहा है।',
+  rashifalLoadFallback: 'राशिफल लोड नहीं हो सका। सामान्य पारंपरिक मार्गदर्शन दिखाया जा रहा है।',
   rashifalLoadError: 'राशिफल लोड त्रुटि',
   reminderChannelName: 'दैनिक पूजा एवं मंत्र स्मरण',
   remindersDisabled: 'दैनिक रिमाइंडर बंद कर दिए गए हैं।',
@@ -488,9 +488,9 @@ const hi = {
   notificationPermissionDenied: 'अनुमति अस्वीकृत',
   notificationPermissionDefault: 'अनुमति नहीं माँगी गई',
   notificationPermissionUnsupported: 'यह ब्राउज़र समर्थित नहीं है',
-  rashifalDemoTag: 'पारंपरिक डेमो मार्गदर्शन',
+  rashifalDemoTag: 'सामान्य पारंपरिक मार्गदर्शन',
   rashifalPublishedTag: 'प्रकाशित',
-  rashifalDemoBanner: 'यह आज का प्रकाशित राशिफल नहीं है — यह सामान्य पारंपरिक मार्गदर्शन (डेमो) है। दैनिक राशिफल प्रकाशित होने पर यहाँ दिखाई देगा।',
+  rashifalDemoBanner: 'यह हर राशि के स्वभाव पर आधारित सामान्य पारंपरिक मार्गदर्शन है।',
 } as const;
 
 export type TranslationKey = keyof typeof hi;
@@ -602,7 +602,7 @@ const en: Record<TranslationKey, string> = {
   homePauseBtn: 'Pause',
   homeFullPlayerBtn: 'Full Player',
   homeRashifalTitle: 'Daily Rashifal — {{rashi}} ({{symbol}})',
-  homeRashifalTapHint: 'Tap to view all 12 zodiac signs (traditional demo guidance)',
+  homeRashifalTapHint: 'Tap to view all 12 zodiac signs',
   homeWeekdaysTitle: '7 Weekdays & Major Festivals',
   homePrimaryGuideLabel: "Today's primary guide: {{title}}",
   homeFestivalsLabel: 'Major festivals: {{list}}',
@@ -944,7 +944,7 @@ const en: Record<TranslationKey, string> = {
   contentLoadIssue: 'Problem loading data: {{error}}',
   contentServerUnreachable: 'Could not reach the server ({{error}}) — offline library is active.',
   contentOfflineActive: 'No internet — the local devotional library is active.',
-  rashifalLoadFallback: 'Could not load Rashifal. Showing the traditional demo Rashifal.',
+  rashifalLoadFallback: 'Could not load Rashifal. Showing general traditional guidance.',
   rashifalLoadError: 'Rashifal load error',
   reminderChannelName: 'Daily Pooja & Mantra Reminders',
   remindersDisabled: 'Daily reminders have been turned off.',
@@ -985,9 +985,9 @@ const en: Record<TranslationKey, string> = {
   notificationPermissionDenied: 'Permission denied',
   notificationPermissionDefault: 'Permission not requested',
   notificationPermissionUnsupported: 'Not supported in this browser',
-  rashifalDemoTag: 'Demo / traditional guidance',
+  rashifalDemoTag: 'General traditional guidance',
   rashifalPublishedTag: 'Published',
-  rashifalDemoBanner: "This is not today's published horoscope — it is general traditional guidance (demo). The daily Rashifal will appear here once it is published.",
+  rashifalDemoBanner: 'This is general traditional guidance based on the nature of each sign.',
 };
 
 export const translations = {

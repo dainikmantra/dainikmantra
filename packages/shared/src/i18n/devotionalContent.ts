@@ -1054,7 +1054,7 @@ const RASHIFAL_EN: Record<
 };
 
 export const RASHIFAL_DISCLAIMER_ENGLISH =
-  'General Spiritual Reflection Notice (Demo Content): This daily rashifal is provided for traditional cultural reflection and positivity — not as scientific prediction or guaranteed life advice.';
+  'General Spiritual Reflection Notice: This rashifal is provided for traditional cultural reflection and positivity — not as scientific prediction or guaranteed life advice.';
 
 export function getRashiName(item: Pick<RashifalItem, 'nameHindi' | 'nameEnglish'>, language: AppLanguage): string {
   return isEn(language) ? item.nameEnglish : item.nameHindi;
