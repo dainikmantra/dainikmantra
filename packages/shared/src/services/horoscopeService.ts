@@ -19,21 +19,21 @@ export function buildDemoHoroscopeStore(referenceDate: Date = new Date()): Recor
 
   const yesterdayEntries: RashifalItem[] = RASHIFAL_LIST.map((item, idx) => ({
     ...item,
-    overviewHindi: `${item.nameHindi} राशि (${yesterdayIst} डेमो अभिलेख): कल की तुलना में आज आत्म-चिंतन और धैर्यपूर्ण संवाद पर ध्यान देना उपयोगी रहा।`,
+    overviewHindi: `${item.nameHindi} राशि (${yesterdayIst}): कल की तुलना में आज आत्म-चिंतन और धैर्यपूर्ण संवाद पर ध्यान देना उपयोगी रहा।`,
     luckyNumber: ((item.luckyNumber + idx) % 9) + 1,
   }));
 
   return {
     [yesterdayIst]: {
       dateIst: yesterdayIst,
-      sourceLabelHindi: 'DainikMantra संपादकीय डेमो राशिफल संग्रह (पिछला दिन)',
+      sourceLabelHindi: 'DainikMantra संपादकीय राशिफल संग्रह (पिछला दिन)',
       isDemoContent: true,
       disclaimerHindi: RASHIFAL_DISCLAIMER_HINDI,
       entries: yesterdayEntries,
     },
     [todayIst]: {
       dateIst: todayIst,
-      sourceLabelHindi: 'DainikMantra संपादकीय डेमो राशिफल संग्रह (आज)',
+      sourceLabelHindi: 'DainikMantra संपादकीय राशिफल संग्रह (आज)',
       isDemoContent: true,
       disclaimerHindi: RASHIFAL_DISCLAIMER_HINDI,
       entries: RASHIFAL_LIST,
