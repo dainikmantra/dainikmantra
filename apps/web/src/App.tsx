@@ -16,6 +16,9 @@ const DeityDetailsPage = lazy(() =>
   import('./pages/DeityDetailsPage').then((m) => ({ default: m.DeityDetailsPage }))
 );
 const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })));
+const SubscriptionPage = lazy(() =>
+  import('./pages/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage }))
+);
 const JaapCounterPage = lazy(() =>
   import('./pages/JaapCounterPage').then((m) => ({ default: m.JaapCounterPage }))
 );
@@ -126,6 +129,14 @@ export function App() {
                     element={
                       <ProtectedRoute>
                         <ProfilePage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/subscription"
+                    element={
+                      <ProtectedRoute>
+                        <SubscriptionPage />
                       </ProtectedRoute>
                     }
                   />

@@ -125,6 +125,11 @@ export function ProfilePage() {
               <Link to="/settings" className="btn btn-soft btn-sm">
                 <Settings size={15} /> {t('settingsTitle')}
               </Link>
+              {FEATURES.paidSubscriptions && (
+                <Link to="/subscription" className="btn btn-outline btn-sm">
+                  {t('profileSubscriptionTitle')}
+                </Link>
+              )}
               {pendingSyncCount > 0 && (
                 <button type="button" className="btn btn-soft btn-sm" onClick={() => void syncPendingNow()}>
                   <RefreshCw size={15} /> {t('profileSyncOfflineJaap', { count: pendingSyncCount })}
