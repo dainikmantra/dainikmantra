@@ -4,7 +4,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -13,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { OTPVerificationScreen } from '../src/components/auth/OTPVerificationScreen';
 import { PhoneLoginScreen } from '../src/components/auth/PhoneLoginScreen';
-import { DevTestingPanel } from '../src/components/dev/DevTestingPanel';
 import { useMobileState } from '../src/context/MobileStateContext';
 import { useTranslation } from '../src/i18n';
 import { isSupabaseConfigured } from '../src/lib/supabase';
@@ -27,7 +25,6 @@ export default function AuthScreen() {
     user,
     hasPremiumAccess,
     subscriptionLoading,
-    devSimEnabled,
     skipPaywallForSession,
     refreshUserFromCloud,
   } = useMobileState();
@@ -42,7 +39,6 @@ export default function AuthScreen() {
   const [smsBlocked, setSmsBlocked] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
-  const [showDevPanel, setShowDevPanel] = useState(false);
 
   // Post-authentication routing according to subscription state
   useEffect(() => {
@@ -183,38 +179,9 @@ export default function AuthScreen() {
             />
           )}
 
-          {devSimEnabled && (
-            <View style={{ marginTop: 12 }}>
-              <Pressable
-                onPress={() => setShowDevPanel((prev) => !prev)}
-                style={styles.devToggle}
-              >
-                <Text style={styles.devToggleText}>
-                  {showDevPanel ? 'Dev Simulation छिपाएँ ▲' : 'Dev / QA Simulation खोलें ▼'}
-                </Text>
-              </Pressable>
-              {showDevPanel && (
-                <View style={{ marginTop: 8 }}>
-                  <DevTestingPanel />
-                </View>
-              )}
-            </View>
-          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  devToggle: {
-    alignSelf: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  devToggleText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: COLORS.secondary,
-  },
-});

@@ -23,7 +23,6 @@ import {
   getRashiName,
 } from '@dainikmantra/shared';
 import { BrandHeader } from '../../src/components/BrandHeader';
-import { DevTestingPanel } from '../../src/components/dev/DevTestingPanel';
 import { StateNotice } from '../../src/components/StateNotice';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
@@ -430,7 +429,6 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        <DevTestingPanel />
       </ScrollView>
     </SafeAreaView>
   );
