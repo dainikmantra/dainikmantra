@@ -15,6 +15,7 @@ import {
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
 import { useTranslation } from '../i18n';
+import { maskIndianPhone } from '../services/authService';
 import { fetchJaapHistoryPage } from '../services/userSyncService';
 
 const HISTORY_PAGE_SIZE = 5;
@@ -175,7 +176,7 @@ export function ProfilePage() {
                 {user ? user.fullName : t('profileGuestTitle')}
               </h2>
               <div style={{ color: 'var(--color-text-muted)', fontSize: '0.94rem' }}>
-                {user ? user.email : t('profileGuestWebDesc')}
+                {user ? user.email || (user.phoneNumber ? maskIndianPhone(user.phoneNumber) : '') : t('profileGuestWebDesc')}
               </div>
             </div>
           </div>

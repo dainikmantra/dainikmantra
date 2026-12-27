@@ -1,4 +1,4 @@
-import { getActiveLanguage, MIN_NEW_PASSWORD_LENGTH } from '@dainikmantra/shared';
+import { getActiveLanguage, MIN_NEW_PASSWORD_LENGTH, translate } from '@dainikmantra/shared';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import type { AppLanguage } from '@dainikmantra/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -263,4 +263,123 @@ export function subscribeAuthStateChange(
     data: { subscription },
   } = supabase.auth.onAuthStateChange(callback);
   return () => subscription.unsubscribe();
+}
+
+// ---------------------------------------------------------------------------
+// Mobile number + OTP sign-in (same flow as the Android app)
+// ---------------------------------------------------------------------------
+
+/** Normalizes +91XXXXXXXXXX, 0XXXXXXXXXX or spaced input to a 10-digit Indian number. */
+export function sanitizeIndianPhoneDigits(input: string): string {
+  const digitsOnly = input.replace(/\D/g, '');
+  if (digitsOnly.length === 12 && digitsOnly.startsWith('91')) return digitsOnly.slice(2);
+  if (digitsOnly.length === 11 && digitsOnly.startsWith('0')) return digitsOnly.slice(1);
+  return digitsOnly.slice(0, 10);
+}
+
+export function isValidIndianMobile(digits: string): boolean {
+  return /^[6-9]\d{9}$/.test(digits);
+}
+
+export function maskIndianPhone(digits: string): string {
+  const clean = sanitizeIndianPhoneDigits(digits);
+  return clean.length === 10 ? `+91 ${clean.slice(0, 5)} ${clean.slice(5)}` : digits;
+}
+
+function isSmsConfigError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('sms') ||
+    lower.includes('phone provider') ||
+    lower.includes('twilio') ||
+    lower.includes('phone signups are disabled') ||
+    lower.includes('phone logins are disabled')
+  );
+}
+
+function mapPhoneAuthError(message: string, language: AppLanguage): string {
+  const lower = message.toLowerCase();
+  const isEn = language === 'en';
+  if (isSmsConfigError(message)) return translate(language, 'phoneAuthSmsBlocked');
+  if (lower.includes('expired') || lower.includes('invalid') || lower.includes('token')) {
+    return isEn
+      ? 'The OTP is incorrect or has expired. Please check it or request a new one.'
+      : 'OTP गलत है या उसकी समय-सीमा समाप्त हो गई है। कृपया जांचें या नया OTP मंगाएँ।';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many') || lower.includes('seconds')) {
+    return isEn
+      ? 'Too many attempts. Please wait a minute and try again.'
+      : 'बहुत अधिक प्रयास हुए। कृपया एक मिनट रुककर पुनः प्रयास करें।';
+  }
+  return isEn ? 'Could not complete sign-in. Please try again.' : 'लॉगिन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।';
+}
+
+export async function sendPhoneOtp(
+  rawDigits: string,
+  language: AppLanguage = getActiveLanguage()
+): Promise<AuthResult<{ digits: string }>> {
+  const isEn = language === 'en';
+  const digits = sanitizeIndianPhoneDigits(rawDigits);
+  if (!isValidIndianMobile(digits)) {
+    return {
+      ok: false,
+      message: isEn
+        ? 'Please enter a valid 10-digit Indian mobile number (starting with 6–9).'
+        : 'कृपया 10 अंकों का मान्य भारतीय मोबाइल नंबर दर्ज करें (6-9 से शुरू)।',
+    };
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: translate(language, 'phoneAuthBackendMissing') };
+  }
+
+  const { error } = await supabase.auth.signInWithOtp({ phone: `+91${digits}` });
+  if (error) return { ok: false, message: mapPhoneAuthError(error.message, language) };
+
+  return {
+    ok: true,
+    data: { digits },
+    message: isEn
+      ? `A 6-digit OTP has been sent to ${maskIndianPhone(digits)}.`
+      : `${maskIndianPhone(digits)} पर 6-अंकीय OTP भेजा गया है।`,
+  };
+}
+
+export async function verifyPhoneOtp(payload: {
+  digits: string;
+  token: string;
+  fullName?: string;
+  language?: AppLanguage;
+}): Promise<AuthResult<{ user: User; session: Session }>> {
+  const language = payload.language ?? getActiveLanguage();
+  const isEn = language === 'en';
+  const digits = sanitizeIndianPhoneDigits(payload.digits);
+  const token = payload.token.replace(/\D/g, '');
+
+  if (token.length !== 6) {
+    return {
+      ok: false,
+      message: isEn ? 'Please enter the complete 6-digit OTP.' : 'कृपया 6 अंकों का पूरा OTP दर्ज करें।',
+    };
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, message: translate(language, 'phoneAuthBackendMissing') };
+  }
+
+  const { data, error } = await supabase.auth.verifyOtp({ phone: `+91${digits}`, token, type: 'sms' });
+  if (error || !data.user || !data.session) {
+    return { ok: false, message: mapPhoneAuthError(error?.message ?? '', language) };
+  }
+
+  // New accounts: store the optional name on the account and the user's own profile row.
+  const name = payload.fullName?.trim();
+  if (name && name.length >= 2) {
+    await supabase.auth.updateUser({ data: { full_name: name } }).catch(() => undefined);
+    await supabase.from('profiles').update({ full_name: name }).eq('id', data.user.id);
+  }
+
+  return {
+    ok: true,
+    data: { user: data.user, session: data.session },
+    message: isEn ? 'Mobile verification successful. Namaste!' : 'मोबाइल सत्यापन सफल हुआ। नमस्ते!',
+  };
 }

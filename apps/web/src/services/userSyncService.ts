@@ -115,6 +115,7 @@ export async function fetchCloudUserState(
           id: userId,
           fullName: profileRow?.full_name || fallbackName || 'साधक',
           email: profileRow?.email || fallbackEmail,
+          phoneNumber: profileRow?.phone_number ?? undefined,
           preferredLanguage,
           selectedRashi,
         },
