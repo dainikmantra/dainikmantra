@@ -551,6 +551,15 @@ const hi = {
   sharePreparing: 'फोटो तैयार हो रही है…',
   shareFailed: 'शेयर नहीं हो सका। कृपया फिर कोशिश करें।',
   shareClose: 'बंद करें',
+  panchangNotifyMorning: 'रोज़ सुबह 6 बजे पंचांग सूचना',
+  panchangNotifyFestivals: 'व्रत-त्योहार अलर्ट (एक दिन पहले शाम 7 बजे)',
+  panchangNotifyMorningTitle: '🌅 आज का पंचांग',
+  panchangNotifyTodayTitle: '🪔 आज {{name}}',
+  panchangNotifyEveTitle: '🙏 कल {{name}}',
+  panchangNotifyEveBody: '{{date}} • तिथि, शुभ मुहूर्त और पूजा की तैयारी देखें।',
+  panchangNotifySaved: 'पंचांग सूचनाएँ सेट हो गईं।',
+  panchangNotifyOff: 'पंचांग सूचनाएँ बंद कर दी गईं।',
+  panchangNotifyChannel: 'पंचांग और व्रत-त्योहार',
 } as const;
 
 export type TranslationKey = keyof typeof hi;
@@ -1108,6 +1117,15 @@ const en: Record<TranslationKey, string> = {
   sharePreparing: 'Preparing image…',
   shareFailed: 'Could not share. Please try again.',
   shareClose: 'Close',
+  panchangNotifyMorning: 'Daily Panchang at 6 AM',
+  panchangNotifyFestivals: 'Vrat & festival alerts (7 PM the day before)',
+  panchangNotifyMorningTitle: '🌅 Today\'s Panchang',
+  panchangNotifyTodayTitle: '🪔 Today: {{name}}',
+  panchangNotifyEveTitle: '🙏 Tomorrow: {{name}}',
+  panchangNotifyEveBody: '{{date}} • See tithi, muhurat and get ready for pooja.',
+  panchangNotifySaved: 'Panchang notifications are set.',
+  panchangNotifyOff: 'Panchang notifications are turned off.',
+  panchangNotifyChannel: 'Panchang & festivals',
 };
 
 export const translations = {

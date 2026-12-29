@@ -1,4 +1,4 @@
-import { addMinutesToClock, translateActive } from '@dainikmantra/shared';
+import { addMinutesToClock, PANCHANG_NOTIFICATION_PREFIX, translateActive } from '@dainikmantra/shared';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { ReminderPreferences } from '@dainikmantra/shared';
@@ -38,7 +38,14 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export async function syncDailyReminderSchedules(
   prefs: ReminderPreferences
 ): Promise<{ ok: boolean; message: string }> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  // Cancel only the daily reminders (and reminders from older app versions, which had no id);
+  // Panchang notifications are managed separately.
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((n) => !n.identifier.startsWith(PANCHANG_NOTIFICATION_PREFIX))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier))
+  );
 
   if (!prefs.dailyPoojaEnabled && !prefs.dailyMantraEnabled) {
     return { ok: true, message: translateActive('remindersDisabled') };
@@ -60,6 +67,7 @@ export async function syncDailyReminderSchedules(
 
   if (prefs.dailyPoojaEnabled) {
     await Notifications.scheduleNotificationAsync({
+      identifier: 'dm-reminder-pooja',
       content: {
         title: translateActive('reminderPoojaTitle'),
         body: translateActive('reminderPoojaBody'),
@@ -77,6 +85,7 @@ export async function syncDailyReminderSchedules(
     // Five minutes after the pooja reminder, carrying into the next hour when needed.
     const mantraAt = addMinutesToClock(hour, minute, 5);
     await Notifications.scheduleNotificationAsync({
+      identifier: 'dm-reminder-mantra',
       content: {
         title: translateActive('reminderMantraTitle'),
         body: translateActive('reminderMantraBody'),

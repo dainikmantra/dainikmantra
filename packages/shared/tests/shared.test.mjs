@@ -605,3 +605,32 @@ test('Share cards: each card has content, a WhatsApp message and a safe file nam
   assert.equal(formatIndianNumber(999), '999');
   assert.equal(clampShareText('one two three four', 9), 'one two…');
 });
+
+test('Panchang notifications: 6 AM daily summaries and 7 PM eve-of alerts in IST, never in the past', () => {
+  const { planPanchangNotifications, getPanchangLocation, PANCHANG_NOTIFICATION_PREFIX } = require('../.test-dist/index.js');
+  const now = new Date('2026-12-30T04:00:00Z'); // 09:30 IST, after today's 6 AM
+  const loc = getPanchangLocation('delhi');
+  assert.deepEqual(planPanchangNotifications({ morning: false, festivals: false }, loc, 'hi', now), []);
+
+  const morning = planPanchangNotifications({ morning: true, festivals: false }, loc, 'hi', now);
+  assert.equal(morning.length, 20); // 21 days minus today (already past 6 AM)
+  assert.equal(morning[0].id, PANCHANG_NOTIFICATION_PREFIX + 'morning-2026-12-31');
+  assert.equal(morning[0].at.toISOString(), '2026-12-31T00:30:00.000Z'); // 06:00 IST
+  assert.ok(morning[0].body.includes('राहु काल'));
+  const sankranti = morning.find((n) => n.id.endsWith('2027-01-14'));
+  assert.ok(sankranti.title.includes('मकर संक्रांति'));
+
+  const eve = planPanchangNotifications({ morning: false, festivals: true }, loc, 'en', now);
+  assert.ok(eve.length > 5);
+  for (const n of eve) {
+    assert.ok(n.at > now);
+    assert.equal(n.at.getUTCHours() * 60 + n.at.getUTCMinutes(), 13 * 60 + 30); // 19:00 IST
+    assert.ok(n.title.startsWith('🙏 Tomorrow: '));
+  }
+  const sankrantiEve = eve.find((n) => n.id.endsWith('eve-2027-01-14'));
+  assert.equal(sankrantiEve.at.toISOString(), '2027-01-13T13:30:00.000Z');
+
+  const both = planPanchangNotifications({ morning: true, festivals: true }, loc, 'hi', now);
+  assert.ok(both.length <= 60);
+  assert.equal(new Set(both.map((n) => n.id)).size, both.length);
+});

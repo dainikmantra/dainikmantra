@@ -8,6 +8,7 @@ import { useTranslation } from '../src/i18n';
 import { LanguageSelectorCard } from '../src/components/settings/LanguageSelectorCard';
 import { COLORS, RADIUS } from '../src/lib/theme';
 import { requestNotificationPermission } from '../src/services/notificationService';
+import { usePanchangNotifyPrefs, type PanchangNotifyPrefs } from '../src/lib/panchangNotifyPrefs';
 
 const LEGAL_LINKS = [
   { page: 'privacy', label: 'footerInfoPrivacy' },
@@ -30,6 +31,7 @@ export default function SettingsScreen() {
   } = useMobileState();
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [panchangNotify, updatePanchangNotify] = usePanchangNotifyPrefs();
   const [deleting, setDeleting] = useState(false);
 
   const handleLanguageSelect = () => {
@@ -43,6 +45,16 @@ export default function SettingsScreen() {
     }
     const err = await updateReminderPrefs({ [field]: value });
     setNotice(err ?? t('settingsNotificationsSaved'));
+  };
+
+  const handlePanchangNotifyToggle = async (field: keyof PanchangNotifyPrefs, value: boolean) => {
+    if (value && !(await requestNotificationPermission())) {
+      setNotice(t('profilePermissionDenied'));
+      return;
+    }
+    const next = { ...panchangNotify, [field]: value };
+    updatePanchangNotify({ [field]: value });
+    setNotice(next.morning || next.festivals ? t('panchangNotifySaved') : t('panchangNotifyOff'));
   };
 
   const runDeleteAccount = async () => {
@@ -109,6 +121,26 @@ export default function SettingsScreen() {
               <Switch
                 value={reminderPrefs.dailyMantraEnabled}
                 onValueChange={(v) => void handleReminderToggle('dailyMantraEnabled', v)}
+                trackColor={{ false: '#D8C9B8', true: COLORS.primary }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>{t('panchangNotifyMorning')}</Text>
+              <Switch
+                value={panchangNotify.morning}
+                onValueChange={(v) => void handlePanchangNotifyToggle('morning', v)}
+                trackColor={{ false: '#D8C9B8', true: COLORS.primary }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>{t('panchangNotifyFestivals')}</Text>
+              <Switch
+                value={panchangNotify.festivals}
+                onValueChange={(v) => void handlePanchangNotifyToggle('festivals', v)}
                 trackColor={{ false: '#D8C9B8', true: COLORS.primary }}
                 thumbColor="#FFFFFF"
               />
