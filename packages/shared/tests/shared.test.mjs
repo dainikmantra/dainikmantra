@@ -578,3 +578,30 @@ test('Jaap streak: counts consecutive days, keeps yesterday alive and awards bad
 
   assert.deepEqual(mergeDailyLogs({ '2026-12-01': 5 }, { '2026-12-01': 9, bad: 3 }), { '2026-12-01': 9 });
 });
+
+test('Share cards: each card has content, a WhatsApp message and a safe file name', () => {
+  const {
+    buildMantraShareCard, buildPanchangShareCard, buildRashifalShareCard, buildStreakShareCard,
+    clampShareText, computeJaapStats, formatIndianNumber, getObservances, getPanchang,
+  } = require('../.test-dist/index.js');
+  const day = getPanchang('2026-12-30');
+  const festival = getObservances('2026-12-30', 120).find((o) => o.kind === 'festival');
+  const cards = [
+    buildMantraShareCard({ title: 'गायत्री मंत्र', sanskrit: 'ॐ भूर्भुवः स्वः', meaning: 'अर्थ '.repeat(100), deity: 'सूर्य', dateKey: '2026-12-30' }, 'hi'),
+    buildPanchangShareCard(day, festival, 'en'),
+    buildRashifalShareCard({ signName: 'मेष', symbol: '♈', dateKey: '2026-12-30', overview: 'आज शुभ दिन है।', sections: [{ label: 'करियर', value: 'अच्छा' }] }, 'hi'),
+    buildStreakShareCard(computeJaapStats({ '2026-12-29': 108, '2026-12-30': 108 }, '2026-12-30'), '2026-12-30', 'hi'),
+  ];
+  for (const c of cards) {
+    assert.ok(c.eyebrow && c.dateLabel && c.rows.length > 0);
+    assert.ok(c.text.includes('DainikMantra'));
+    assert.match(c.fileName, /^dainikmantra-[a-z]+-\d{4}-\d{2}-\d{2}$/);
+    assert.ok(c.footerLines[0].startsWith('DainikMantra'));
+  }
+  assert.ok(cards[0].rows[0].value.length <= 231);
+  assert.ok(cards[1].text.includes('Rahu Kaal'));
+  assert.equal(cards[3].highlight, '🔥 2 दिन लगातार');
+  assert.equal(formatIndianNumber(108000), '1,08,000');
+  assert.equal(formatIndianNumber(999), '999');
+  assert.equal(clampShareText('one two three four', 9), 'one two…');
+});

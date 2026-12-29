@@ -17,6 +17,7 @@ import {
   getHoroscopeSignForDateIst,
   getIstDateContext,
   getRashifalDisclaimer,
+  buildRashifalShareCard,
   getRashiCareer,
   getRashiFinance,
   getRashiLuckyColour,
@@ -33,6 +34,7 @@ import { StateNotice } from '../../src/components/StateNotice';
 import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFeatureWrapper';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { useTranslation } from '../../src/i18n';
+import { ShareButton } from '../../src/components/share/ShareButton';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { fetchRashifalByDateIst } from '../../src/services/contentService';
 
@@ -227,6 +229,28 @@ function RashifalScreen() {
                 {t('rashifalLuckyNumber')} {result.item.luckyNumber}
               </Text>
             </View>
+
+            <ShareButton
+              style={{ marginTop: 12, alignSelf: 'flex-start' }}
+              getModel={() =>
+                buildRashifalShareCard(
+                  {
+                    signName: getRashiName(result.item, language),
+                    symbol: result.item.symbol,
+                    dateKey: result.record.dateIst,
+                    overview: getRashiOverview(result.item, language),
+                    luckyColour: getRashiLuckyColour(result.item, language),
+                    sections: [
+                      { label: t('rashifalCareerHeading'), value: getRashiCareer(result.item, language) },
+                      { label: t('rashifalFinanceHeading'), value: getRashiFinance(result.item, language) },
+                      { label: t('rashifalRelationshipsHeading'), value: getRashiRelationships(result.item, language) },
+                      { label: t('rashifalWellbeingHeading'), value: getRashiWellbeing(result.item, language) },
+                    ],
+                  },
+                  language === 'en' ? 'en' : 'hi'
+                )
+              }
+            />
 
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 12, fontSize: 12 }]}>
               {t('sourceLabel')}: {result.record.sourceLabelHindi}

@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
+  buildMantraShareCard,
   FEATURES,
   formatDateKey,
   formatIstTime,
@@ -52,6 +53,7 @@ import { useMobileState } from '../../src/context/MobileStateContext';
 import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { usePanchangLocation } from '../../src/lib/panchangLocation';
+import { ShareButton } from '../../src/components/share/ShareButton';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -337,6 +339,21 @@ export default function HomeScreen() {
                 </Text>
               </Pressable>
             </View>
+            <ShareButton
+              style={{ marginTop: 10, alignSelf: 'flex-start' }}
+              getModel={() =>
+                buildMantraShareCard(
+                  {
+                    title: getMantraTitle(featuredMantra, language),
+                    sanskrit: featuredMantra.sanskritDevanagari,
+                    meaning: getMantraMeaning(featuredMantra, language),
+                    deity: language === 'en' ? featuredMantra.deityEnglish : featuredMantra.deityHindi,
+                    dateKey: ist.isoDateIst,
+                  },
+                  panchangLang
+                )
+              }
+            />
           </View>
         )}
 

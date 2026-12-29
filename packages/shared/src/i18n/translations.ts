@@ -542,6 +542,15 @@ const hi = {
   streakStartJaapBtn: 'जाप शुरू करें',
   streakGuestNote: 'लॉगिन करने पर आपकी साधना हर डिवाइस पर सुरक्षित रहेगी।',
   streakBadgeLocked: 'अभी बाकी',
+  shareBtn: 'शेयर करें',
+  shareModalTitle: 'शेयर करें',
+  shareImageBtn: 'फोटो शेयर करें',
+  shareTextBtn: 'संदेश के रूप में भेजें',
+  shareDownloadBtn: 'फोटो डाउनलोड करें',
+  shareWhatsAppBtn: 'WhatsApp पर भेजें',
+  sharePreparing: 'फोटो तैयार हो रही है…',
+  shareFailed: 'शेयर नहीं हो सका। कृपया फिर कोशिश करें।',
+  shareClose: 'बंद करें',
 } as const;
 
 export type TranslationKey = keyof typeof hi;
@@ -1090,6 +1099,15 @@ const en: Record<TranslationKey, string> = {
   streakStartJaapBtn: 'Start jaap',
   streakGuestNote: 'Log in to keep your progress safe on every device.',
   streakBadgeLocked: 'Locked',
+  shareBtn: 'Share',
+  shareModalTitle: 'Share',
+  shareImageBtn: 'Share image',
+  shareTextBtn: 'Send as text',
+  shareDownloadBtn: 'Download image',
+  shareWhatsAppBtn: 'Send on WhatsApp',
+  sharePreparing: 'Preparing image…',
+  shareFailed: 'Could not share. Please try again.',
+  shareClose: 'Close',
 };
 
 export const translations = {

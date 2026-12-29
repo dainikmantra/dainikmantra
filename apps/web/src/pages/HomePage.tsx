@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarDays, ChevronRight, Flame, Pause, Play, Sparkles } from 'lucide-react';
 import {
+  buildMantraShareCard,
   FEATURES,
   formatDateKey,
   formatIstTime,
@@ -39,6 +40,7 @@ import { DeityPortrait } from '../components/DeityPortrait';
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
 import { useTranslation } from '../i18n';
+import { ShareButton } from '../components/ShareButton';
 
 /**
  * Home page. Mirrors the Android app's home screen (apps/mobile/app/(tabs)/index.tsx):
@@ -252,6 +254,21 @@ export function HomePage() {
               <Link to="/mantras" className="btn btn-outline">
                 {t('homeAllMantrasBtn')} ({mantras.length})
               </Link>
+              <ShareButton
+                className="btn btn-soft"
+                getModel={() =>
+                  buildMantraShareCard(
+                    {
+                      title: getMantraTitle(featuredMantra, language),
+                      sanskrit: featuredMantra.sanskritDevanagari,
+                      meaning: getMantraMeaning(featuredMantra, language),
+                      deity: language === 'en' ? featuredMantra.deityEnglish : featuredMantra.deityHindi,
+                      dateKey: ist.isoDateIst,
+                    },
+                    panchangLang
+                  )
+                }
+              />
             </div>
           </section>
         )}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import {
   addDaysToDateKey,
+  buildPanchangShareCard,
   formatDateKey,
   formatIstTime,
   formatIstTimeOnDay,
@@ -21,6 +22,7 @@ import {
   type TimeWindow,
 } from '@dainikmantra/shared';
 import { useTranslation } from '../i18n';
+import { ShareButton } from '../components/ShareButton';
 
 const LOCATION_STORAGE_KEY = 'dm_panchang_location';
 const UPCOMING_DAYS = 120;
@@ -147,6 +149,15 @@ export function PanchangPage() {
               <button type="button" className="btn btn-soft btn-sm" onClick={() => setDateKey(addDaysToDateKey(dateKey, 1))}>
                 {t('panchangNextDay')} <ChevronRight size={16} />
               </button>
+              <ShareButton
+                getModel={() =>
+                  buildPanchangShareCard(
+                    day,
+                    getObservances(dateKey, 120, location).find((o) => o.kind === 'festival'),
+                    lang
+                  )
+                }
+              />
             </div>
 
             <div className="panchang-sun-row">
