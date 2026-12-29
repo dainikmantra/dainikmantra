@@ -27,6 +27,7 @@ import { StateNotice } from '../../src/components/StateNotice';
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { useTranslation } from '../../src/i18n';
+import { JaapStreakCard } from '../../src/components/JaapStreakCard';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 import { requestNotificationPermission } from '../../src/services/notificationService';
 import { maskIndianPhone } from '../../src/services/phoneAuthService';
@@ -401,6 +402,8 @@ export default function ProfileScreen() {
             </View>
           )}
         </View>
+
+        <JaapStreakCard showCta />
 
         {/* Jaap History */}
         <View style={COMMON_STYLES.card}>

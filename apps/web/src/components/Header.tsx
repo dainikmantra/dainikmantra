@@ -11,6 +11,7 @@ const HEADER_LINKS: Array<{ to: string; key: TranslationKey; end?: boolean }> = 
   { to: '/deities', key: 'navDeities' },
   { to: '/mantras', key: 'navMantras' },
   { to: '/jaap', key: 'navJaap' },
+  { to: '/panchang', key: 'navPanchang' },
   ...(FEATURES.rashifal ? [{ to: '/rashifal', key: 'navRashifal' as const }] : []),
   { to: '/music', key: 'navMusic' },
 ];

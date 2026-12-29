@@ -500,3 +500,81 @@ test('App screens never render a translation that needs values without passing t
     }
   }
 });
+
+test('Panchang: Sun and Moon positions match known full and new moons', () => {
+  const { moonLongitude, sunLongitude } = require('../.test-dist/index.js');
+  const elong = (iso) => {
+    const d = new Date(iso);
+    return (((moonLongitude(d) - sunLongitude(d)) % 360) + 360) % 360;
+  };
+  // Full moon 2025-03-14 06:55 UTC, new moon 2025-03-29 10:58 UTC.
+  assert.ok(Math.abs(elong('2025-03-14T06:55:00Z') - 180) < 0.05);
+  const nm = elong('2025-03-29T10:58:00Z');
+  assert.ok(Math.min(nm, 360 - nm) < 0.05);
+});
+
+test('Panchang: festival dates match published calendars for 2025 and 2026', () => {
+  const { getObservances } = require('../.test-dist/index.js');
+  const expected = {
+    2025: { 'maha-shivratri': '2025-02-26', holi: '2025-03-14', 'raksha-bandhan': '2025-08-09', 'ganesh-chaturthi': '2025-08-27', dussehra: '2025-10-02', 'karwa-chauth': '2025-10-10', 'bhai-dooj': '2025-10-23', 'makar-sankranti': '2025-01-14' },
+    2026: { 'maha-shivratri': '2026-02-15', 'holika-dahan': '2026-03-03', holi: '2026-03-04', 'raksha-bandhan': '2026-08-28', janmashtami: '2026-09-04', 'ganesh-chaturthi': '2026-09-14', dussehra: '2026-10-20', diwali: '2026-11-08', chhath: '2026-11-15' },
+  };
+  for (const [year, map] of Object.entries(expected)) {
+    const obs = getObservances(`${year}-01-01`, 365);
+    for (const [id, date] of Object.entries(map)) {
+      assert.deepEqual(obs.filter((o) => o.id === id).map((o) => o.dateKey), [date], `${id} ${year}`);
+    }
+  }
+});
+
+test('Panchang: a day has consistent timings and values', () => {
+  const { getPanchang, getPanchangLocation, PANCHANG_LOCATIONS } = require('../.test-dist/index.js');
+  for (const loc of PANCHANG_LOCATIONS) {
+    const day = getPanchang('2026-12-30', getPanchangLocation(loc.id));
+    assert.ok(day.sunrise < day.sunset && day.sunset < day.nextSunrise);
+    assert.ok(day.rahuKaal.start >= day.sunrise && day.rahuKaal.end <= day.sunset);
+    assert.ok(day.brahmaMuhurat.end <= day.sunrise);
+    assert.ok(day.tithiNumber >= 1 && day.tithiNumber <= 30);
+    assert.ok(day.tithiEndsAt > day.sunrise);
+    assert.equal(day.vikramSamvat, 2083);
+  }
+  const delhi = getPanchang('2026-12-30');
+  assert.equal(delhi.tithiNumber, 22); // Krishna Saptami
+  assert.equal(delhi.lunarMonth.amantaIndex, 8); // Margashirsha (amanta) = Pausha (purnimanta) in Krishna paksha
+});
+
+test('Jaap streak: counts consecutive days, keeps yesterday alive and awards badges', () => {
+  const { computeJaapStats, dailyLogFromSessions, mergeDailyLogs } = require('../.test-dist/index.js');
+  const log = dailyLogFromSessions([
+    { dateIst: '2026-12-20', completedCount: 108 },
+    { dateIst: '2026-12-21', completedCount: 50 },
+    { dateIst: '2026-12-22', completedCount: 0 },
+    { dateIst: '2026-12-27', completedCount: 108 },
+    { dateIst: '2026-12-28', completedCount: 108 },
+    { dateIst: '2026-12-29', completedCount: 54 },
+    { dateIst: '2026-12-29', completedCount: 54 },
+  ]);
+  assert.equal(log['2026-12-29'], 108);
+  assert.equal(log['2026-12-22'], undefined);
+
+  const notYetToday = computeJaapStats(log, '2026-12-30');
+  assert.equal(notYetToday.currentStreak, 3);
+  assert.equal(notYetToday.doneToday, false);
+  assert.equal(notYetToday.bestStreak, 3);
+  assert.equal(notYetToday.totalCount, 482);
+  assert.equal(notYetToday.activeDays, 5);
+  assert.deepEqual(notYetToday.last7.map((d) => d.count), [0, 0, 0, 108, 108, 108, 0]);
+  assert.ok(notYetToday.earnedBadgeIds.includes('streak-3'));
+  assert.ok(notYetToday.earnedBadgeIds.includes('total-108'));
+  assert.ok(!notYetToday.earnedBadgeIds.includes('streak-7'));
+
+  const doneToday = computeJaapStats(mergeDailyLogs(log, { '2026-12-30': 11 }), '2026-12-30');
+  assert.equal(doneToday.currentStreak, 4);
+  assert.equal(doneToday.doneToday, true);
+
+  const broken = computeJaapStats(log, '2027-01-01');
+  assert.equal(broken.currentStreak, 0);
+  assert.equal(broken.bestStreak, 3);
+
+  assert.deepEqual(mergeDailyLogs({ '2026-12-01': 5 }, { '2026-12-01': 9, bad: 3 }), { '2026-12-01': 9 });
+});

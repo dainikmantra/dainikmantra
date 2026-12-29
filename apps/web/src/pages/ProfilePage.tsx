@@ -15,6 +15,7 @@ import {
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
 import { useTranslation } from '../i18n';
+import { JaapStreakCard } from '../components/JaapStreakCard';
 import { maskIndianPhone } from '../services/authService';
 import { fetchJaapHistoryPage } from '../services/userSyncService';
 
@@ -393,6 +394,8 @@ export function ProfilePage() {
               </div>
             )}
           </div>
+
+          <JaapStreakCard showCta />
 
           <div className="card">
             <h2 style={{ margin: '0 0 14px', fontSize: '1.2rem', color: 'var(--color-secondary)' }}>

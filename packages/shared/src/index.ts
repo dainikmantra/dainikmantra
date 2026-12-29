@@ -18,4 +18,6 @@ export * from './i18n';
 export type * from './database.types';
 export * from './features';
 export * from './utils/time';
+export * from './utils/panchang';
+export * from './utils/jaapStats';
 export * from './data/legal';

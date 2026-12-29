@@ -32,6 +32,7 @@ const MusicPage = lazy(() => import('./pages/MusicPage').then((m) => ({ default:
 const PoojaPage = lazy(() => import('./pages/PoojaPage').then((m) => ({ default: m.PoojaPage })));
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const RashifalPage = lazy(() => import('./pages/RashifalPage').then((m) => ({ default: m.RashifalPage })));
+const PanchangPage = lazy(() => import('./pages/PanchangPage').then((m) => ({ default: m.PanchangPage })));
 const ResetPasswordPage = lazy(() =>
   import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
 );
@@ -116,6 +117,7 @@ export function App() {
                   <Route path="/jaap/:mantraSlug" element={<JaapCounterPage />} />
                   {FEATURES.rashifal && (
                     <>
+                      <Route path="/panchang" element={<PanchangPage />} />
                       <Route path="/rashifal" element={<RashifalPage />} />
                       <Route path="/rashifal/:sign" element={<RashifalPage />} />
                     </>
