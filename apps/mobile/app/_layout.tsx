@@ -213,6 +213,7 @@ function SubscriptionRouterShell() {
         <Stack.Screen name="deities/index" options={{ title: t('deitiesHeaderTitle') }} />
         <Stack.Screen name="deities/[slug]" options={{ title: t('deityPoojaMethodTitle') }} />
         <Stack.Screen name="music" options={{ title: t('musicHeaderTitle') }} />
+        <Stack.Screen name="panchang" options={{ title: t('panchangTitle') }} />
         <Stack.Screen name="legal/[page]" options={{ title: t('footerInfoHeading') }} />
         <Stack.Screen name="settings" options={{ title: t('settingsTitle') }} />
       </Stack>

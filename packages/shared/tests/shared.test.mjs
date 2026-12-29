@@ -500,3 +500,45 @@ test('App screens never render a translation that needs values without passing t
     }
   }
 });
+
+test('Panchang: Sun and Moon positions match known full and new moons', () => {
+  const { moonLongitude, sunLongitude } = require('../.test-dist/index.js');
+  const elong = (iso) => {
+    const d = new Date(iso);
+    return (((moonLongitude(d) - sunLongitude(d)) % 360) + 360) % 360;
+  };
+  // Full moon 2025-03-14 06:55 UTC, new moon 2025-03-29 10:58 UTC.
+  assert.ok(Math.abs(elong('2025-03-14T06:55:00Z') - 180) < 0.05);
+  const nm = elong('2025-03-29T10:58:00Z');
+  assert.ok(Math.min(nm, 360 - nm) < 0.05);
+});
+
+test('Panchang: festival dates match published calendars for 2025 and 2026', () => {
+  const { getObservances } = require('../.test-dist/index.js');
+  const expected = {
+    2025: { 'maha-shivratri': '2025-02-26', holi: '2025-03-14', 'raksha-bandhan': '2025-08-09', 'ganesh-chaturthi': '2025-08-27', dussehra: '2025-10-02', 'karwa-chauth': '2025-10-10', 'bhai-dooj': '2025-10-23', 'makar-sankranti': '2025-01-14' },
+    2026: { 'maha-shivratri': '2026-02-15', 'holika-dahan': '2026-03-03', holi: '2026-03-04', 'raksha-bandhan': '2026-08-28', janmashtami: '2026-09-04', 'ganesh-chaturthi': '2026-09-14', dussehra: '2026-10-20', diwali: '2026-11-08', chhath: '2026-11-15' },
+  };
+  for (const [year, map] of Object.entries(expected)) {
+    const obs = getObservances(`${year}-01-01`, 365);
+    for (const [id, date] of Object.entries(map)) {
+      assert.deepEqual(obs.filter((o) => o.id === id).map((o) => o.dateKey), [date], `${id} ${year}`);
+    }
+  }
+});
+
+test('Panchang: a day has consistent timings and values', () => {
+  const { getPanchang, getPanchangLocation, PANCHANG_LOCATIONS } = require('../.test-dist/index.js');
+  for (const loc of PANCHANG_LOCATIONS) {
+    const day = getPanchang('2026-12-30', getPanchangLocation(loc.id));
+    assert.ok(day.sunrise < day.sunset && day.sunset < day.nextSunrise);
+    assert.ok(day.rahuKaal.start >= day.sunrise && day.rahuKaal.end <= day.sunset);
+    assert.ok(day.brahmaMuhurat.end <= day.sunrise);
+    assert.ok(day.tithiNumber >= 1 && day.tithiNumber <= 30);
+    assert.ok(day.tithiEndsAt > day.sunrise);
+    assert.equal(day.vikramSamvat, 2083);
+  }
+  const delhi = getPanchang('2026-12-30');
+  assert.equal(delhi.tithiNumber, 22); // Krishna Saptami
+  assert.equal(delhi.lunarMonth.amantaIndex, 8); // Margashirsha (amanta) = Pausha (purnimanta) in Krishna paksha
+});

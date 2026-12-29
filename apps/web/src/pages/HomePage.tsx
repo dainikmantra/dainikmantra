@@ -1,15 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Flame, Pause, Play, Sparkles } from 'lucide-react';
+import { CalendarDays, ChevronRight, Flame, Pause, Play, Sparkles } from 'lucide-react';
 import {
   FEATURES,
-  FESTIVAL_GUIDES,
+  formatDateKey,
+  formatIstTime,
+  getNakshatraName,
+  getObservanceName,
+  getObservances,
+  getPakshaName,
+  getPanchang,
+  getPanchangLocation,
+  getPurnimantaMonthName,
+  getTithiName,
   getActiveFestivalForIstDate,
   getAudioDeityName,
   getAudioTitle,
   getDeityName,
   getDeityShortDescription,
-  getFestivalName,
   getIstDateContext,
   getMantraCategoryTitle,
   getMantraMeaning,
@@ -36,6 +44,14 @@ import { useTranslation } from '../i18n';
  * Home page. Mirrors the Android app's home screen (apps/mobile/app/(tabs)/index.tsx):
  * same sections, order and wording, one column on phones and two columns on larger screens.
  */
+function readPanchangLocation(): string | null {
+  try {
+    return window.localStorage.getItem('dm_panchang_location');
+  } catch {
+    return null;
+  }
+}
+
 export function HomePage() {
   const navigate = useNavigate();
   const { language, t } = useTranslation();
@@ -98,6 +114,13 @@ export function HomePage() {
   }, [cacheDailyDarshan, ist.isoDateIst, primaryDeity, todayDarshan?.image?.id]);
 
   const myRashi = getRashiByKey(selectedRashi);
+  const panchangLang = language === 'en' ? 'en' : 'hi';
+  const panchangLocation = getPanchangLocation(readPanchangLocation());
+  const panchang = useMemo(() => getPanchang(ist.isoDateIst, panchangLocation), [ist.isoDateIst, panchangLocation]);
+  const upcomingFestivals = useMemo(
+    () => getObservances(ist.isoDateIst, 120, panchangLocation).filter((o) => o.kind === 'festival'),
+    [ist.isoDateIst, panchangLocation]
+  );
   const featuredCategories = HOME_MANTRA_CATEGORY_KEYS.map((key) =>
     MANTRA_CATEGORIES.find((cat) => cat.key === key)
   ).filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -323,6 +346,36 @@ export function HomePage() {
           </section>
         )}
 
+        {/* Today's Panchang */}
+        <Link to="/panchang" className="app-card card-interactive" style={{ display: 'block' }}>
+          <div className="app-row">
+            <h2 className="app-title" style={{ flex: 1 }}>
+              {t('panchangTitle')}
+            </h2>
+            <CalendarDays size={20} color="var(--color-primary)" aria-hidden="true" />
+          </div>
+          <p className="app-body font-hindi" style={{ marginTop: 8, fontWeight: 700 }}>
+            {getPurnimantaMonthName(panchang, panchangLang)} • {getPakshaName(panchang.tithiNumber, panchangLang)} •{' '}
+            {getTithiName(panchang.tithiNumber, panchangLang)}
+          </p>
+          <p className="app-muted font-hindi">
+            {t('panchangNakshatra')}: {getNakshatraName(panchang.nakshatraIndex, panchangLang)} • {t('panchangRahu')}:{' '}
+            {formatIstTime(panchang.rahuKaal.start, panchangLang)} – {formatIstTime(panchang.rahuKaal.end, panchangLang)}
+          </p>
+          <p className="app-muted font-hindi">
+            {t('panchangSunrise')} {formatIstTime(panchang.sunrise, panchangLang)} • {t('panchangSunset')}{' '}
+            {formatIstTime(panchang.sunset, panchangLang)}
+          </p>
+          {upcomingFestivals[0] && (
+            <p className="app-body font-hindi" style={{ marginTop: 6 }}>
+              🪔 {getObservanceName(upcomingFestivals[0], panchangLang)} — {formatDateKey(upcomingFestivals[0].dateKey, panchangLang)}
+            </p>
+          )}
+          <span className="app-link" style={{ display: 'inline-block', marginTop: 8 }}>
+            {t('panchangHomeCta')} →
+          </span>
+        </Link>
+
         {/* Section 7: Daily Rashifal */}
         {FEATURES.rashifal && (
           <Link to={`/rashifal/${myRashi.key}`} className="app-card card-interactive" style={{ display: 'block' }}>
@@ -372,8 +425,9 @@ export function HomePage() {
           </div>
           <p className="app-muted font-hindi" style={{ marginTop: 12 }}>
             {t('homeFestivalsLabel', {
-              list: FESTIVAL_GUIDES.slice(0, 4)
-                .map((f) => getFestivalName(f, language))
+              list: upcomingFestivals
+                .slice(0, 4)
+                .map((o) => `${getObservanceName(o, panchangLang)} (${formatDateKey(o.dateKey, panchangLang)})`)
                 .join(' • '),
             })}
           </p>

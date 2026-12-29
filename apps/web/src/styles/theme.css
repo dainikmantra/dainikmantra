@@ -1143,3 +1143,153 @@ textarea {
   line-height: 1.3;
   gap: 6px;
 }
+
+/* Panchang */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.panchang-sun-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.panchang-sun-row > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent-soft, #f8eccd);
+  color: var(--color-secondary);
+  text-align: center;
+}
+
+.panchang-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.panchang-item {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-background);
+  min-width: 0;
+}
+
+.panchang-item dt {
+  font-size: 0.82rem;
+}
+
+.panchang-item dd {
+  margin: 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-secondary);
+  overflow-wrap: anywhere;
+}
+
+.panchang-note {
+  font-size: 0.82rem;
+}
+
+.panchang-times {
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.panchang-times > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px dashed var(--color-border);
+  padding-bottom: 6px;
+}
+
+.panchang-times dt {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.panchang-times dd {
+  margin: 0;
+  color: var(--color-secondary);
+  font-weight: 700;
+}
+
+.panchang-upcoming {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.panchang-upcoming button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.panchang-upcoming button:hover {
+  border-color: var(--color-primary);
+}
+
+.panchang-upcoming .is-festival button {
+  background-color: #fff6e8;
+  border-color: var(--color-accent);
+}
+
+.panchang-up-date {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.panchang-up-name {
+  font-weight: 700;
+  color: var(--color-secondary);
+  overflow-wrap: anywhere;
+}
+
+.panchang-up-when {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .panchang-upcoming button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .panchang-up-date {
+    grid-column: 1 / -1;
+  }
+}

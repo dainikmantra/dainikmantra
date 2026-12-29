@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -13,13 +13,20 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   FEATURES,
-  FESTIVAL_GUIDES,
+  formatDateKey,
+  formatIstTime,
+  getNakshatraName,
+  getObservanceName,
+  getObservances,
+  getPakshaName,
+  getPanchang,
+  getPurnimantaMonthName,
+  getTithiName,
   getActiveFestivalForIstDate,
   getAudioDeityName,
   getAudioTitle,
   getDeityName,
   getDeityShortDescription,
-  getFestivalName,
   getIstDateContext,
   getMantraCategoryTitle,
   getMantraMeaning,
@@ -44,6 +51,7 @@ import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { useTranslation } from '../../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
+import { usePanchangLocation } from '../../src/lib/panchangLocation';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -75,6 +83,13 @@ export default function HomeScreen() {
   } = useMobileState();
 
   const ist = getIstDateContext();
+  const [panchangLocation] = usePanchangLocation();
+  const panchangLang = language === 'en' ? 'en' : 'hi';
+  const panchang = useMemo(() => getPanchang(ist.isoDateIst, panchangLocation), [ist.isoDateIst, panchangLocation]);
+  const upcomingFestivals = useMemo(
+    () => getObservances(ist.isoDateIst, 120, panchangLocation).filter((o) => o.kind === 'festival'),
+    [ist.isoDateIst, panchangLocation]
+  );
   const todayDeities = getDeitiesForWeekday(ist.weekdayKey);
   const activeFestival = getActiveFestivalForIstDate(ist.isoDateIst);
   const festivalDeity = activeFestival
@@ -416,6 +431,34 @@ export default function HomeScreen() {
           </LockedFeatureWrapper>
         )}
 
+        {/* Today's Panchang */}
+        <Pressable onPress={() => router.push('/panchang')} style={COMMON_STYLES.card} accessibilityRole="button">
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[COMMON_STYLES.sectionTitle, { flex: 1 }]}>{t('panchangTitle')}</Text>
+            <Ionicons name="calendar-outline" size={20} color={COLORS.primary} />
+          </View>
+          <Text style={[COMMON_STYLES.bodyText, { marginTop: 8, fontWeight: '700' }]}>
+            {getPurnimantaMonthName(panchang, panchangLang)} • {getPakshaName(panchang.tithiNumber, panchangLang)} •{' '}
+            {getTithiName(panchang.tithiNumber, panchangLang)}
+          </Text>
+          <Text style={COMMON_STYLES.mutedText}>
+            {t('panchangNakshatra')}: {getNakshatraName(panchang.nakshatraIndex, panchangLang)} • {t('panchangRahu')}:{' '}
+            {formatIstTime(panchang.rahuKaal.start, panchangLang)} – {formatIstTime(panchang.rahuKaal.end, panchangLang)}
+          </Text>
+          <Text style={COMMON_STYLES.mutedText}>
+            {t('panchangSunrise')} {formatIstTime(panchang.sunrise, panchangLang)} • {t('panchangSunset')}{' '}
+            {formatIstTime(panchang.sunset, panchangLang)}
+          </Text>
+          {upcomingFestivals[0] && (
+            <Text style={[COMMON_STYLES.bodyText, { marginTop: 6 }]}>
+              🪔 {getObservanceName(upcomingFestivals[0], panchangLang)} — {formatDateKey(upcomingFestivals[0].dateKey, panchangLang)}
+            </Text>
+          )}
+          <Text style={[COMMON_STYLES.mutedText, { marginTop: 6, fontSize: 12, fontWeight: '700', color: COLORS.secondary }]}>
+            {t('panchangHomeCta')} →
+          </Text>
+        </Pressable>
+
         {/* Section 7: Daily Rashifal Preview (Protected) */}
         {FEATURES.rashifal && (
           <LockedFeatureWrapper
@@ -482,7 +525,10 @@ export default function HomeScreen() {
             </View>
             <Text style={[COMMON_STYLES.mutedText, { marginTop: 12 }]}>
               {t('homeFestivalsLabel', {
-                list: FESTIVAL_GUIDES.slice(0, 4).map((f) => getFestivalName(f, language)).join(' • '),
+                list: upcomingFestivals
+                  .slice(0, 4)
+                  .map((o) => `${getObservanceName(o, panchangLang)} (${formatDateKey(o.dateKey, panchangLang)})`)
+                  .join(' • '),
               })}
             </Text>
           </View>
