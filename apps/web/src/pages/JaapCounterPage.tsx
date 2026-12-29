@@ -20,6 +20,7 @@ import { CircularProgress } from '../components/CircularProgress';
 import { useAppState } from '../context/AppStateContext';
 import { useDevotionalContent } from '../context/ContentContext';
 import { useTranslation } from '../i18n';
+import { JaapStreakCard } from '../components/JaapStreakCard';
 
 function formatDuration(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -429,6 +430,9 @@ export function JaapCounterPage() {
               })}
             </div>
           )}
+        </div>
+        <div style={{ marginTop: 20 }}>
+          <JaapStreakCard />
         </div>
       </div>
     </div>

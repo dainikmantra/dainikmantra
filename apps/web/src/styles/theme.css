@@ -1293,3 +1293,182 @@ textarea {
     grid-column: 1 / -1;
   }
 }
+
+/* Jaap streak */
+.streak-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.streak-message {
+  margin-top: 4px;
+}
+
+.streak-flame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 84px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-background-soft, #f6ede0);
+  color: var(--color-text-muted);
+  filter: grayscale(1);
+}
+
+.streak-flame.is-lit {
+  background-color: #fff1dc;
+  color: var(--color-secondary);
+  filter: none;
+}
+
+.streak-flame span {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.streak-flame strong {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.streak-flame small {
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.streak-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.streak-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
+  text-align: center;
+}
+
+.streak-stats strong {
+  color: var(--color-secondary);
+  font-size: 1.15rem;
+}
+
+.streak-stats span {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.streak-subhead {
+  margin-top: 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.streak-week {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.streak-week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.streak-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  background-color: var(--color-card);
+}
+
+.streak-week .is-done .streak-dot {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.streak-week .is-today .streak-dot {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.streak-day {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.streak-badges {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.streak-badges li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--color-border);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+
+.streak-badges li.is-earned {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-secondary);
+  font-weight: 700;
+  opacity: 1;
+  filter: none;
+}
+
+.streak-next {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.streak-progress {
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--color-border);
+  overflow: hidden;
+}
+
+.streak-progress > div {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--color-primary);
+}
+
+.streak-foot {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}

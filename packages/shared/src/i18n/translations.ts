@@ -528,6 +528,20 @@ const hi = {
   panchangNoObservance: 'आज कोई प्रमुख व्रत या त्योहार नहीं है।',
   panchangDisclaimer: 'गणना खगोलीय सूत्रों (लाहिरी अयनांश) से {{city}} के लिए की गई है। मास पूर्णिमांत (उत्तर भारतीय) पद्धति में दिखाए गए हैं। क्षेत्रीय पंचांग में व्रत-त्योहार की तिथि एक दिन आगे-पीछे हो सकती है।',
   panchangHomeCta: 'पूरा पंचांग देखें',
+  streakTitle: 'मेरी जाप साधना',
+  streakCurrentLabel: 'लगातार दिन',
+  streakBestLabel: 'सर्वश्रेष्ठ',
+  streakTotalLabel: 'कुल जाप',
+  streakDaysLabel: 'साधना के दिन',
+  streakDoneToday: 'आज का जाप हो गया 🙏 कल फिर मिलते हैं।',
+  streakKeepAlive: 'आज जाप करके अपनी {{n}} दिन की साधना जारी रखें।',
+  streakStart: 'आज से अपनी जाप साधना शुरू करें — रोज़ थोड़ा जाप, बड़ा फल।',
+  streakLast7: 'पिछले 7 दिन',
+  streakBadgesTitle: 'उपलब्धियाँ',
+  streakNextBadge: 'अगली उपलब्धि: {{badge}}',
+  streakStartJaapBtn: 'जाप शुरू करें',
+  streakGuestNote: 'लॉगिन करने पर आपकी साधना हर डिवाइस पर सुरक्षित रहेगी।',
+  streakBadgeLocked: 'अभी बाकी',
 } as const;
 
 export type TranslationKey = keyof typeof hi;
@@ -1062,6 +1076,20 @@ const en: Record<TranslationKey, string> = {
   panchangNoObservance: 'No major vrat or festival today.',
   panchangDisclaimer: 'Calculated astronomically (Lahiri ayanamsa) for {{city}}. Months are shown in the purnimanta (North Indian) style. Regional calendars may differ by a day for some vrats and festivals.',
   panchangHomeCta: 'View full Panchang',
+  streakTitle: 'My Jaap Journey',
+  streakCurrentLabel: 'Day streak',
+  streakBestLabel: 'Best streak',
+  streakTotalLabel: 'Total jaap',
+  streakDaysLabel: 'Active days',
+  streakDoneToday: 'Today\'s jaap is done 🙏 See you tomorrow.',
+  streakKeepAlive: 'Do jaap today to keep your {{n}}-day streak going.',
+  streakStart: 'Start your jaap journey today — a little every day.',
+  streakLast7: 'Last 7 days',
+  streakBadgesTitle: 'Achievements',
+  streakNextBadge: 'Next: {{badge}}',
+  streakStartJaapBtn: 'Start jaap',
+  streakGuestNote: 'Log in to keep your progress safe on every device.',
+  streakBadgeLocked: 'Locked',
 };
 
 export const translations = {

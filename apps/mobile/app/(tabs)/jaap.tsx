@@ -23,6 +23,7 @@ import { LockedFeatureWrapper } from '../../src/components/subscription/LockedFe
 import { useDevotionalContent } from '../../src/context/ContentContext';
 import { useMobileState } from '../../src/context/MobileStateContext';
 import { useTranslation } from '../../src/i18n';
+import { JaapStreakCard } from '../../src/components/JaapStreakCard';
 import { COLORS, COMMON_STYLES, RADIUS } from '../../src/lib/theme';
 
 function formatSecs(totalSeconds: number): string {
@@ -366,6 +367,8 @@ export default function JaapScreen() {
             </View>
           )}
         </View>
+
+        <JaapStreakCard />
         </ScrollView>
       </LockedFeatureWrapper>
     </SafeAreaView>

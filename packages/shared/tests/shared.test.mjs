@@ -542,3 +542,39 @@ test('Panchang: a day has consistent timings and values', () => {
   assert.equal(delhi.tithiNumber, 22); // Krishna Saptami
   assert.equal(delhi.lunarMonth.amantaIndex, 8); // Margashirsha (amanta) = Pausha (purnimanta) in Krishna paksha
 });
+
+test('Jaap streak: counts consecutive days, keeps yesterday alive and awards badges', () => {
+  const { computeJaapStats, dailyLogFromSessions, mergeDailyLogs } = require('../.test-dist/index.js');
+  const log = dailyLogFromSessions([
+    { dateIst: '2026-12-20', completedCount: 108 },
+    { dateIst: '2026-12-21', completedCount: 50 },
+    { dateIst: '2026-12-22', completedCount: 0 },
+    { dateIst: '2026-12-27', completedCount: 108 },
+    { dateIst: '2026-12-28', completedCount: 108 },
+    { dateIst: '2026-12-29', completedCount: 54 },
+    { dateIst: '2026-12-29', completedCount: 54 },
+  ]);
+  assert.equal(log['2026-12-29'], 108);
+  assert.equal(log['2026-12-22'], undefined);
+
+  const notYetToday = computeJaapStats(log, '2026-12-30');
+  assert.equal(notYetToday.currentStreak, 3);
+  assert.equal(notYetToday.doneToday, false);
+  assert.equal(notYetToday.bestStreak, 3);
+  assert.equal(notYetToday.totalCount, 482);
+  assert.equal(notYetToday.activeDays, 5);
+  assert.deepEqual(notYetToday.last7.map((d) => d.count), [0, 0, 0, 108, 108, 108, 0]);
+  assert.ok(notYetToday.earnedBadgeIds.includes('streak-3'));
+  assert.ok(notYetToday.earnedBadgeIds.includes('total-108'));
+  assert.ok(!notYetToday.earnedBadgeIds.includes('streak-7'));
+
+  const doneToday = computeJaapStats(mergeDailyLogs(log, { '2026-12-30': 11 }), '2026-12-30');
+  assert.equal(doneToday.currentStreak, 4);
+  assert.equal(doneToday.doneToday, true);
+
+  const broken = computeJaapStats(log, '2027-01-01');
+  assert.equal(broken.currentStreak, 0);
+  assert.equal(broken.bestStreak, 3);
+
+  assert.deepEqual(mergeDailyLogs({ '2026-12-01': 5 }, { '2026-12-01': 9, bad: 3 }), { '2026-12-01': 9 });
+});
