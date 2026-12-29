@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { getJaapBadgeTitle, JAAP_BADGES } from '@dainikmantra/shared';
+import { buildStreakShareCard, getIstDateContext, getJaapBadgeTitle, JAAP_BADGES } from '@dainikmantra/shared';
+import { ShareButton } from './ShareButton';
 import { useAppState } from '../context/AppStateContext';
 import { useJaapStats } from '../hooks/useJaapStats';
 import { useTranslation } from '../i18n';
@@ -95,8 +96,11 @@ export function JaapStreakCard({ showCta = false }: { showCta?: boolean }) {
         </div>
       )}
 
-      {(showCta || !user) && (
+      {(showCta || !user || stats.currentStreak > 0) && (
         <div className="streak-foot">
+          {stats.currentStreak > 0 && (
+            <ShareButton getModel={() => buildStreakShareCard(stats, getIstDateContext().isoDateIst, lang)} />
+          )}
           {showCta && (
             <Link to="/jaap" className="btn btn-primary btn-sm">
               {t('streakStartJaapBtn')}

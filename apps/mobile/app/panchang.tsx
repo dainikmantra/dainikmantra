@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   addDaysToDateKey,
+  buildPanchangShareCard,
   formatDateKey,
   formatIstTime,
   formatIstTimeOnDay,
@@ -24,6 +25,7 @@ import {
 import { useTranslation } from '../src/i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../src/lib/theme';
 import { usePanchangLocation } from '../src/lib/panchangLocation';
+import { ShareButton } from '../src/components/share/ShareButton';
 
 const UPCOMING_DAYS = 120;
 const WEEKDAYS_HI = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
@@ -112,6 +114,16 @@ export default function PanchangScreen() {
             >
               <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
             </Pressable>
+            <ShareButton
+              compact
+              getModel={() =>
+                buildPanchangShareCard(
+                  day,
+                  getObservances(dateKey, 120, location).find((o) => o.kind === 'festival'),
+                  lang
+                )
+              }
+            />
           </View>
 
           <View style={styles.sunRow}>

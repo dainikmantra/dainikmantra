@@ -1,7 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { getJaapBadgeTitle, JAAP_BADGES } from '@dainikmantra/shared';
+import { buildStreakShareCard, getIstDateContext, getJaapBadgeTitle, JAAP_BADGES } from '@dainikmantra/shared';
+import { ShareButton } from './share/ShareButton';
 import { useMobileState } from '../context/MobileStateContext';
 import { useTranslation } from '../i18n';
 import { COLORS, COMMON_STYLES, RADIUS } from '../lib/theme';
@@ -109,6 +110,13 @@ export function JaapStreakCard({ showCta = false }: { showCta?: boolean }) {
             <View style={[styles.progressFill, { width: `${Math.max(4, stats.nextBadge.progress * 100)}%` }]} />
           </View>
         </View>
+      )}
+
+      {lit && (
+        <ShareButton
+          style={{ marginTop: 12, alignSelf: 'flex-start' }}
+          getModel={() => buildStreakShareCard(stats, getIstDateContext().isoDateIst, lang)}
+        />
       )}
 
       {showCta && (

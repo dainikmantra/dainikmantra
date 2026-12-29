@@ -20,4 +20,5 @@ export * from './features';
 export * from './utils/time';
 export * from './utils/panchang';
 export * from './utils/jaapStats';
+export * from './utils/shareCards';
 export * from './data/legal';

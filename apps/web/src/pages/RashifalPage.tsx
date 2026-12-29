@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   buildDemoHoroscopeStore,
+  buildRashifalShareCard,
   getAdjacentHoroscopeDates,
   getHoroscopeSignForDateIst,
   getIstDateContext,
@@ -29,6 +30,7 @@ import {
 } from '@dainikmantra/shared';
 import { useAppState } from '../context/AppStateContext';
 import { useTranslation } from '../i18n';
+import { ShareButton } from '../components/ShareButton';
 import { fetchRashifalByDateIst } from '../services/contentService';
 
 export function RashifalPage() {
@@ -275,6 +277,26 @@ export function RashifalPage() {
                 <span className="badge">
                   {t('rashifalLuckyNumber')} {result.item.luckyNumber}
                 </span>
+                <ShareButton
+                  getModel={() =>
+                    buildRashifalShareCard(
+                      {
+                        signName: getRashiName(result.item, language),
+                        symbol: result.item.symbol,
+                        dateKey: result.record.dateIst,
+                        overview: getRashiOverview(result.item, language),
+                        luckyColour: getRashiLuckyColour(result.item, language),
+                        sections: [
+                          { label: t('rashifalCareerHeading'), value: getRashiCareer(result.item, language) },
+                          { label: t('rashifalFinanceHeading'), value: getRashiFinance(result.item, language) },
+                          { label: t('rashifalRelationshipsHeading'), value: getRashiRelationships(result.item, language) },
+                          { label: t('rashifalWellbeingHeading'), value: getRashiWellbeing(result.item, language) },
+                        ],
+                      },
+                      language === 'en' ? 'en' : 'hi'
+                    )
+                  }
+                />
               </div>
             </div>
 
