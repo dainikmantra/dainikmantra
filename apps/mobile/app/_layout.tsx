@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import * as Notifications from 'expo-notifications';
 import { ActivityIndicator, Alert, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -11,6 +12,9 @@ import { ContentProvider } from '../src/context/ContentContext';
 import { MobileStateProvider, useMobileState } from '../src/context/MobileStateContext';
 import { LanguageProvider, useTranslation } from '../src/i18n';
 import { COLORS } from '../src/lib/theme';
+import { usePanchangLocation } from '../src/lib/panchangLocation';
+import { usePanchangNotifyPrefs } from '../src/lib/panchangNotifyPrefs';
+import { syncPanchangNotifications } from '../src/services/panchangNotifications';
 
 const TAB_ROUTES = new Set(['/', '/index', '/pooja', '/jaap', '/rashifal', '/profile']);
 
@@ -18,7 +22,9 @@ function SubscriptionRouterShell() {
   const router = useRouter();
   const pathname = usePathname() || '/';
   const insets = useSafeAreaInsets();
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
+  const [panchangLocation] = usePanchangLocation();
+  const [panchangNotify, , panchangNotifyReady] = usePanchangNotifyPrefs();
   const {
     user,
     authLoading,
@@ -33,6 +39,24 @@ function SubscriptionRouterShell() {
   const exitDialogOpenRef = useRef(false);
   const navigatingBackTabRef = useRef(false);
   const autoRoutedAuthUserRef = useRef<string | null>(null);
+
+  // Keep the rolling window of Panchang notifications (next 3 weeks / 2 months) fresh on every launch
+  // and whenever the switches, city or language change.
+  useEffect(() => {
+    if (!panchangNotifyReady) return;
+    void syncPanchangNotifications(panchangNotify, panchangLocation, language).catch(() => undefined);
+  }, [panchangNotifyReady, panchangNotify, panchangLocation, language]);
+
+  // Open the screen a notification points to (Panchang notifications carry { url: '/panchang' }).
+  useEffect(() => {
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const url = response?.notification.request.content.data?.url;
+      if (url === '/panchang') router.push('/panchang');
+    };
+    void Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, [router]);
 
   // Maintain deterministic visited-tab history for Android hardware back navigation
   useEffect(() => {
