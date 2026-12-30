@@ -107,7 +107,7 @@ DainikMantra uses a **monorepo** architecture (`npm workspaces`) so that the Web
 11. `saved_mantras` — User favorites (`user_id`, `mantra_id`).
 12. `horoscope_content` — Date-specific (`publish_date` IST) rashifal for all 12 signs with career, finance, relationships, health, lucky colour/number, `source_name`, `is_published`.
 13. `music_tracks` — Original/public-domain devotional audio tracks by category (`flute`, `meditation`, `om_chanting`, `temple_ambience`, `instrumental`, `ambient`).
-14. `subscriptions` — Plan terms (configurable by admin), trial status (`₹1`), recurring amount (`₹999/month`), Razorpay IDs, `next_debit_at`, `status`.
+14. `subscriptions` — Plan terms (configurable by admin), trial status (`₹1`), recurring amount (`₹499/month`), Razorpay IDs, `next_debit_at`, `status`.
 15. `payment_transactions` — Immutable audit log of charges, refunds, and webhook events.
 16. `notification_preferences` — Opt-in toggles for daily pooja, daily mantra, preferred IST chanting time, push token metadata.
 
@@ -126,7 +126,7 @@ DainikMantra uses a **monorepo** architecture (`npm workspaces`) so that the Web
 - **Gateway:** Razorpay Subscriptions API in **Sandbox Mode** first.
 - **Commercial Terms (Admin-Configurable):**
   - Introductory Trial: ₹1 (explicitly disclosed duration and conversion terms).
-  - Recurring Plan: ₹999/month.
+  - Recurring Plan: ₹499/month.
 - **Compliance & Safety:**
   - Explicit informed consent UI before mandate authorization.
   - Server-side order/subscription creation and cryptographic signature verification.

@@ -78,6 +78,27 @@ function SubscriptionRouterShell() {
   useEffect(() => {
     if (authLoading) return;
 
+    // Step-by-step onboarding: login is required, then the free trial (when paid plans are on).
+    if (FEATURES.onboardingFlow) {
+      if (!user) {
+        autoRoutedAuthUserRef.current = null;
+        if (pathname !== '/onboarding' && !pathname.startsWith('/legal')) router.replace('/onboarding');
+        return;
+      }
+      if (subscriptionLoading) return;
+      if (hasPremiumAccess || !FEATURES.paidSubscriptions) {
+        if (pathname === '/onboarding' || pathname === '/auth' || pathname === '/subscription') {
+          router.replace('/(tabs)');
+        }
+        return;
+      }
+      if (!hasSkippedPaywall && pathname !== '/onboarding' && autoRoutedAuthUserRef.current !== user.id) {
+        autoRoutedAuthUserRef.current = user.id;
+        router.replace('/onboarding');
+      }
+      return;
+    }
+
     if (!user) {
       autoRoutedAuthUserRef.current = null;
       // While the app is free, signing in is optional and never forced on launch.
@@ -120,6 +141,8 @@ function SubscriptionRouterShell() {
     if (Platform.OS !== 'android') return;
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      // The onboarding screen handles back between its own steps.
+      if (pathname === '/onboarding') return false;
       if (isFullPlayerOpen) {
         closeFullPlayer();
         return true;
@@ -231,6 +254,7 @@ function SubscriptionRouterShell() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="subscription" options={{ title: t('subScreenTitle') }} />
         <Stack.Screen name="mantras/index" options={{ title: t('mantrasHeaderTitle') }} />
         <Stack.Screen name="mantras/[slug]" options={{ title: t('mantraDetailTitle') }} />
@@ -242,7 +266,7 @@ function SubscriptionRouterShell() {
         <Stack.Screen name="settings" options={{ title: t('settingsTitle') }} />
       </Stack>
 
-      {pathname !== '/auth' && (
+      {pathname !== '/auth' && pathname !== '/onboarding' && (
         <View style={[styles.miniAnchor, { bottom: miniBottom }]} pointerEvents="box-none">
           <MiniAudioBar />
         </View>

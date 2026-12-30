@@ -1,7 +1,7 @@
 # DainikMantra Supabase Edge Functions (Architecture Scaffolds)
 
 These functions prepare the production-grade backend architecture for:
-1. **Option B ₹1 UPI AutoPay Mandate Authorization + Automated ₹1 Refund + 2-Day Free Trial + ₹999/month Razorpay Subscriptions**
+1. **Option B ₹1 UPI AutoPay Mandate Authorization + Automated ₹1 Refund + 2-Day Free Trial + ₹499/month Razorpay Subscriptions**
    - `razorpay-create-subscription`
    - `razorpay-verify-payment`
    - `razorpay-webhook`
@@ -18,6 +18,6 @@ These functions prepare the production-grade backend architecture for:
 - `RAZORPAY_KEY_ID` (Test Mode `rzp_test_...`)
 - `RAZORPAY_KEY_SECRET` (Test Mode secret — never expose to mobile/web clients)
 - `RAZORPAY_WEBHOOK_SECRET`
-- `RAZORPAY_PLAN_ID` (₹999/month plan ID)
+- `RAZORPAY_PLAN_ID` (₹499/month plan ID)
 - `RAZORPAY_MODE=test`
 - `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`, `MSG91_SENDER_ID`, `SEND_SMS_HOOK_SECRET` (only when enabling MSG91 SMS)
