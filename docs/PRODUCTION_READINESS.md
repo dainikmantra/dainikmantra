@@ -8,7 +8,7 @@
 
 The engineering base is sound. RLS was verified on the live database, and the payment code is now hardened and unit-tested. Several **critical product gaps** still block a public launch, and none of them is a code defect that can be fixed safely without your decision or credentials:
 
-1. **Payments are not connected.** The Razorpay Edge Functions are not deployed (live probe: HTTP 404) and the app never calls them. The Android paywall locks Jaap, Rashifal, Music and Mantra details, but no real user can unlock them, while the screen advertises a ₹1 trial and ₹999/month.
+1. **Payments are not connected.** The Razorpay Edge Functions are not deployed (live probe: HTTP 404) and the app never calls them. The Android paywall locks Jaap, Rashifal, Music and Mantra details, but no real user can unlock them, while the screen advertises a ₹1 trial and ₹499/month.
 2. **Premium content is not protected on the server.** All published content is readable with the public anon key. The paywall is only a blur in the app.
 3. **Content is not production-grade.** Every live Rashifal row is demo content (24 demo rows, 0 real). 16 of the 25 published mantras are still `NEEDS_REVIEW`.
 4. **Legal and contact pages are placeholders.** The support email is `support@dainikmantra.example`, and the "Legal Placeholder — Review Before Launch" badges are still shown. The privacy text also promises account deletion, which does not exist yet.

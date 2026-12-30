@@ -1,6 +1,6 @@
 // Shared Razorpay signature verification & Option B ₹1 refund safety helpers (Deno Edge Functions)
 export const AUTH_AUTHORIZATION_AMOUNT_PAISE = 100; // ₹1.00
-export const MONTHLY_SUBSCRIPTION_PAISE = 99900; // ₹999.00
+export const MONTHLY_SUBSCRIPTION_PAISE = 49900; // ₹499.00
 export const TWO_DAY_TRIAL_SECONDS = 48 * 60 * 60;
 
 export async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
