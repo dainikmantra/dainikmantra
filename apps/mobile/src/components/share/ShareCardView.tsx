@@ -1,85 +1,161 @@
-import React, { forwardRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { forwardRef, useEffect, useState } from 'react';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import type { ShareCardModel } from '@dainikmantra/shared';
 import { COLORS } from '../../lib/theme';
 
 /** Card drawn at 1080×1350 design units, scaled down to `width`. Captured to an image for sharing. */
 export const SHARE_CARD_RATIO = 1350 / 1080;
 
-function contentScale(model: ShareCardModel): number {
-  const chars =
-    model.title.length +
-    (model.highlight?.length ?? 0) * 1.4 +
-    model.rows.reduce((sum, r) => sum + r.label.length + r.value.length, 0);
-  if (chars > 900) return 0.68;
-  if (chars > 700) return 0.76;
-  if (chars > 520) return 0.86;
-  return 1;
+const HEADER_H = 270;
+const FOOTER_H = 140;
+const BORDER = 6;
+const PAD_X = 64;
+const PAD_Y = 34;
+const MIN_FIT = 0.45;
+const MAX_FIT = 1.3;
+
+interface ShareCardViewProps {
+  model: ShareCardModel;
+  width: number;
+  /** Called once the content has been sized to fit the card (safe to capture). */
+  onFitted?: (fitted: boolean) => void;
 }
 
-export const ShareCardView = forwardRef<React.ComponentRef<typeof View>, { model: ShareCardModel; width: number }>(function ShareCardView(
-  { model, width },
+/**
+ * Share card. The content block is measured after layout and its type scale is reduced until it
+ * fits between the header and footer, so long text (for example English Rashifal) never overflows.
+ */
+export const ShareCardView = forwardRef<React.ComponentRef<typeof View>, ShareCardViewProps>(function ShareCardView(
+  { model, width, onFitted },
   ref
 ) {
   const u = width / 1080; // one design unit
-  const k = u * contentScale(model);
+  const height = width * SHARE_CARD_RATIO;
+  const available = height - (HEADER_H + FOOTER_H + BORDER * 2 + PAD_Y * 2) * u;
+
+  const [fit, setFit] = useState(1);
+  const [fitted, setFitted] = useState(false);
+  const [shrunk, setShrunk] = useState(false);
+
+  // Start again whenever the content or size changes.
+  useEffect(() => {
+    setFit(1);
+    setFitted(false);
+    setShrunk(false);
+  }, [model, width]);
+
+  useEffect(() => {
+    onFitted?.(fitted);
+  }, [fitted, onFitted]);
+
+  const onContentLayout = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (fitted) return;
+    if (h > available * 1.001 && fit > MIN_FIT) {
+      // Text reflows when it shrinks, so step towards the target and measure again.
+      setShrunk(true);
+      setFit((f) => Math.max(MIN_FIT, f * Math.min(0.97, Math.sqrt(available / h))));
+    } else if (!shrunk && h < available * 0.72 && fit < MAX_FIT) {
+      // Short content (streak, short Rashifal): enlarge a little so the card does not look empty.
+      setFit((f) => Math.min(MAX_FIT, f * Math.sqrt((available * 0.85) / h)));
+    } else {
+      setFitted(true);
+    }
+  };
+
+  const k = u * fit;
   const stacked = model.rowLayout === 'stacked';
+  // A trailing short row (lucky colour) is shown as a chip instead of a section.
+  const chipRow =
+    stacked && model.rows.length > 1 && model.rows[model.rows.length - 1].value.length <= 24
+      ? model.rows[model.rows.length - 1]
+      : null;
+  const rows = chipRow ? model.rows.slice(0, -1) : model.rows;
 
   return (
     <View
       ref={ref}
       collapsable={false}
-      style={[styles.card, { width, height: width * SHARE_CARD_RATIO, borderWidth: 6 * u }]}
+      style={[styles.card, { width, height, borderWidth: BORDER * u }]}
     >
-      <View style={[styles.header, { height: 266 * u, paddingTop: 34 * u }]}>
-        <Text style={[styles.brand, { fontSize: 40 * u }]}>ॐ  DainikMantra</Text>
-        <Text style={[styles.eyebrow, { fontSize: 64 * u, marginTop: 8 * u }]}>{model.eyebrow}</Text>
-        <Text style={[styles.date, { fontSize: 34 * u, marginTop: 6 * u }]}>{model.dateLabel}</Text>
+      <View style={[styles.header, { height: HEADER_H * u, paddingTop: 30 * u, paddingHorizontal: 40 * u }]}>
+        <Text style={[styles.brand, { fontSize: 38 * u }]}>ॐ  DainikMantra</Text>
+        <Text style={[styles.eyebrow, { fontSize: 66 * u, marginTop: 6 * u }]} numberOfLines={1} adjustsFontSizeToFit>
+          {model.eyebrow}
+        </Text>
+        <View style={[styles.datePill, { marginTop: 12 * u, paddingHorizontal: 26 * u, paddingVertical: 6 * u, borderRadius: 40 * u }]}>
+          <Text style={[styles.date, { fontSize: 30 * u }]}>{model.dateLabel}</Text>
+        </View>
+        <View style={[styles.headerRule, { height: 8 * u }]} />
       </View>
 
-      <View style={[styles.content, { paddingHorizontal: 66 * u, paddingVertical: 30 * u }]}>
-        {model.title ? (
-          <Text style={[styles.title, { fontSize: 50 * k, lineHeight: 64 * k, marginBottom: 18 * k }]}>{model.title}</Text>
-        ) : null}
+      <View style={[styles.contentArea, { paddingHorizontal: PAD_X * u, paddingVertical: PAD_Y * u }]}>
+        <View onLayout={onContentLayout} style={{ opacity: fitted ? 1 : 0 }}>
+          {model.title ? (
+            <Text style={[styles.title, { fontSize: 50 * k, lineHeight: 64 * k, marginBottom: 18 * k }]}>{model.title}</Text>
+          ) : null}
 
-        {model.highlight ? (
-          <View
-            style={[styles.highlightBox, { borderRadius: 28 * u, borderWidth: 3 * u, padding: 22 * k, marginBottom: 24 * k }]}
-          >
-            <Text style={[styles.highlight, { fontSize: 48 * k, lineHeight: 70 * k }]}>{model.highlight}</Text>
-          </View>
-        ) : null}
+          {model.highlight ? (
+            <View
+              style={[
+                styles.highlightBox,
+                { borderRadius: 30 * u, borderWidth: 3 * u, paddingVertical: 20 * k, paddingHorizontal: 28 * k, marginBottom: 26 * k },
+              ]}
+            >
+              <Text style={[styles.highlight, { fontSize: 50 * k, lineHeight: 72 * k }]}>{model.highlight}</Text>
+            </View>
+          ) : null}
 
-        {model.rows.map((row, i) =>
-          stacked || !row.label ? (
-            <View key={`${row.label}-${i}`} style={{ marginBottom: 18 * k }}>
-              {row.label ? (
-                <Text style={[styles.rowLabelStacked, { fontSize: 32 * k, marginBottom: 4 * k }]}>{row.label}</Text>
-              ) : null}
+          {rows.map((row, i) =>
+            !row.label ? (
               <Text
-                style={[
-                  styles.rowValueStacked,
-                  { fontSize: 37 * k, lineHeight: 54 * k, textAlign: row.label ? 'left' : 'center' },
-                ]}
+                key={`p-${i}`}
+                style={[styles.lead, { fontSize: 38 * k, lineHeight: 56 * k, marginBottom: 22 * k }]}
               >
                 {row.value}
               </Text>
-            </View>
-          ) : (
-            <View key={`${row.label}-${i}`} style={[styles.tableRow, { paddingVertical: 14 * k, borderBottomWidth: 2 * u }]}>
-              <Text style={[styles.tableLabel, { fontSize: 33 * k }]}>{row.label}</Text>
-              <Text style={[styles.tableValue, { fontSize: 35 * k }]} numberOfLines={1}>
-                {row.value}
+            ) : stacked ? (
+              <View
+                key={`${row.label}-${i}`}
+                style={[styles.section, { borderLeftWidth: 7 * u, paddingLeft: 22 * k, paddingVertical: 4 * k, marginBottom: 20 * k }]}
+              >
+                <Text style={[styles.sectionLabel, { fontSize: 31 * k, lineHeight: 42 * k }]}>{row.label}</Text>
+                <Text style={[styles.sectionValue, { fontSize: 35 * k, lineHeight: 50 * k }]}>{row.value}</Text>
+              </View>
+            ) : (
+              <View
+                key={`${row.label}-${i}`}
+                style={[styles.tableRow, { paddingVertical: 15 * k, borderBottomWidth: 2 * u }]}
+              >
+                <Text style={[styles.tableLabel, { fontSize: 33 * k }]}>{row.label}</Text>
+                <Text style={[styles.tableValue, { fontSize: 35 * k }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {row.value}
+                </Text>
+              </View>
+            )
+          )}
+
+          {chipRow ? (
+            <View
+              style={[
+                styles.chip,
+                { borderRadius: 40 * u, borderWidth: 2 * u, paddingHorizontal: 26 * k, paddingVertical: 10 * k, marginTop: 6 * k },
+              ]}
+            >
+              <Text style={[styles.chipText, { fontSize: 32 * k }]}>
+                {chipRow.label}: <Text style={styles.chipValue}>{chipRow.value}</Text>
               </Text>
             </View>
-          )
-        )}
+          ) : null}
+        </View>
       </View>
 
-      <View style={[styles.footer, { height: 150 * u }]}>
-        <Text style={[styles.footerMain, { fontSize: 34 * u }]}>{model.footerLines[0]}</Text>
+      <View style={[styles.footer, { height: FOOTER_H * u, paddingHorizontal: 40 * u }]}>
+        <Text style={[styles.footerMain, { fontSize: 33 * u }]} numberOfLines={1} adjustsFontSizeToFit>
+          {model.footerLines[0]}
+        </Text>
         {model.footerLines[1] ? (
-          <Text style={[styles.footerSub, { fontSize: 30 * u, marginTop: 6 * u }]}>{model.footerLines[1]}</Text>
+          <Text style={[styles.footerSub, { fontSize: 29 * u, marginTop: 6 * u }]}>{model.footerLines[1]}</Text>
         ) : null}
       </View>
     </View>
@@ -89,15 +165,19 @@ export const ShareCardView = forwardRef<React.ComponentRef<typeof View>, { model
 const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.background, borderColor: COLORS.accent, overflow: 'hidden' },
   header: { backgroundColor: COLORS.primary, alignItems: 'center' },
-  brand: { color: '#FFFFFF', fontWeight: '700' },
+  headerRule: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: COLORS.accent },
+  brand: { color: '#FFFFFF', fontWeight: '700', letterSpacing: 0.5 },
   eyebrow: { color: '#FFFFFF', fontWeight: '800' },
-  date: { color: '#FFF3E0', fontWeight: '500' },
-  content: { flex: 1, justifyContent: 'center', overflow: 'hidden' },
+  datePill: { backgroundColor: 'rgba(255,255,255,0.18)' },
+  date: { color: '#FFFFFF', fontWeight: '600' },
+  contentArea: { flex: 1, justifyContent: 'center' },
   title: { color: COLORS.secondary, fontWeight: '800', textAlign: 'center' },
-  highlightBox: { backgroundColor: COLORS.accentSoft, borderColor: COLORS.accent },
-  highlight: { color: COLORS.secondary, fontWeight: '700', textAlign: 'center' },
-  rowLabelStacked: { color: COLORS.textMuted, fontWeight: '700' },
-  rowValueStacked: { color: COLORS.text, fontWeight: '500' },
+  highlightBox: { backgroundColor: COLORS.accentSoft, borderColor: COLORS.accent, alignSelf: 'stretch' },
+  highlight: { color: COLORS.secondary, fontWeight: '800', textAlign: 'center' },
+  lead: { color: COLORS.text, fontWeight: '600', textAlign: 'center' },
+  section: { borderLeftColor: COLORS.primary },
+  sectionLabel: { color: COLORS.secondary, fontWeight: '800' },
+  sectionValue: { color: COLORS.text, fontWeight: '500' },
   tableRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -107,6 +187,9 @@ const styles = StyleSheet.create({
   },
   tableLabel: { color: COLORS.textMuted, fontWeight: '500' },
   tableValue: { color: COLORS.secondary, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  chip: { alignSelf: 'center', backgroundColor: COLORS.accentSoft, borderColor: COLORS.accent },
+  chipText: { color: COLORS.textMuted, fontWeight: '600' },
+  chipValue: { color: COLORS.secondary, fontWeight: '800' },
   footer: { backgroundColor: COLORS.secondary, alignItems: 'center', justifyContent: 'center' },
   footerMain: { color: '#FFFFFF', fontWeight: '700' },
   footerSub: { color: COLORS.accent, fontWeight: '600' },

@@ -35,6 +35,7 @@ export function ShareButton({ getModel, style, compact = false }: ShareButtonPro
   const [model, setModel] = useState<ShareCardModel | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cardReady, setCardReady] = useState(false);
 
   const previewWidth = Math.max(220, Math.min(width - 64, (height - 280) / SHARE_CARD_RATIO, 420));
 
@@ -44,7 +45,7 @@ export function ShareButton({ getModel, style, compact = false }: ShareButtonPro
   };
 
   const shareImage = async () => {
-    if (!model || !cardRef.current) return;
+    if (!model || !cardRef.current || !cardReady) return;
     setBusy(true);
     setError(null);
     try {
@@ -99,7 +100,7 @@ export function ShareButton({ getModel, style, compact = false }: ShareButtonPro
 
             {model && (
               <View style={{ alignItems: 'center' }}>
-                <ShareCardView ref={cardRef} model={model} width={previewWidth} />
+                <ShareCardView ref={cardRef} model={model} width={previewWidth} onFitted={setCardReady} />
               </View>
             )}
 
@@ -108,10 +109,10 @@ export function ShareButton({ getModel, style, compact = false }: ShareButtonPro
             <Pressable
               onPress={() => void shareImage()}
               style={[COMMON_STYLES.primaryBtn, { marginTop: 14 }]}
-              disabled={busy}
+              disabled={busy || !cardReady}
               accessibilityRole="button"
             >
-              {busy ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="image-outline" size={18} color="#FFFFFF" />}
+              {busy || !cardReady ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="image-outline" size={18} color="#FFFFFF" />}
               <Text style={COMMON_STYLES.primaryBtnText}>{t('shareImageBtn')}</Text>
             </Pressable>
             <Pressable

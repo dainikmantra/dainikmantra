@@ -100,25 +100,43 @@ function layoutContent(
     y += 20 * scale;
   }
 
-  // Rows: short values as a two-column table, long values stacked.
-  for (const row of model.rows) {
-    const stacked = !row.label || model.rowLayout === 'stacked';
-    if (stacked) {
-      if (row.label) {
-        ctx.font = `700 ${Math.round(32 * scale)}px ${SANS}`;
-        ctx.fillStyle = C.textMuted;
-        ctx.textAlign = 'left';
-        if (draw) ctx.fillText(row.label, PAD_X, y);
-        y += 46 * scale;
-      }
-      ctx.font = `500 ${Math.round(37 * scale)}px ${SANS}`;
+  // A trailing short row in stacked cards (lucky colour, deity) is drawn as a chip.
+  const stackedCard = model.rowLayout === 'stacked';
+  const last = model.rows[model.rows.length - 1];
+  const chipRow = stackedCard && model.rows.length > 1 && last.label && last.value.length <= 24 ? last : null;
+  const rows = chipRow ? model.rows.slice(0, -1) : model.rows;
+
+  for (const row of rows) {
+    if (!row.label) {
+      // Lead paragraph
+      ctx.font = `600 ${Math.round(38 * scale)}px ${SANS}`;
       ctx.fillStyle = C.text;
-      ctx.textAlign = row.label ? 'left' : 'center';
+      ctx.textAlign = 'center';
       for (const line of wrap(ctx, row.value, CONTENT_W)) {
-        if (draw) ctx.fillText(line, row.label ? PAD_X : cx, y);
-        y += 54 * scale;
+        if (draw) ctx.fillText(line, cx, y);
+        y += 56 * scale;
       }
-      y += 18 * scale;
+      y += 22 * scale;
+    } else if (stackedCard) {
+      // Section with a saffron accent bar
+      const textX = PAD_X + 30 * scale;
+      const top = y;
+      ctx.font = `800 ${Math.round(31 * scale)}px ${SANS}`;
+      ctx.fillStyle = C.secondary;
+      ctx.textAlign = 'left';
+      if (draw) ctx.fillText(row.label, textX, y + 4 * scale);
+      y += 46 * scale;
+      ctx.font = `500 ${Math.round(35 * scale)}px ${SANS}`;
+      ctx.fillStyle = C.text;
+      for (const line of wrap(ctx, row.value, CONTENT_W - 30 * scale)) {
+        if (draw) ctx.fillText(line, textX, y);
+        y += 50 * scale;
+      }
+      if (draw) {
+        ctx.fillStyle = C.primary;
+        ctx.fillRect(PAD_X, top, 7, y - top);
+      }
+      y += 22 * scale;
     } else {
       const rowH = 66 * scale;
       if (draw) {
@@ -139,6 +157,36 @@ function layoutContent(
       }
       y += rowH + 8 * scale;
     }
+  }
+
+  if (chipRow) {
+    const labelText = `${chipRow.label}: `;
+    ctx.font = `600 ${Math.round(32 * scale)}px ${SANS}`;
+    const lw = ctx.measureText(labelText).width;
+    ctx.font = `800 ${Math.round(32 * scale)}px ${SANS}`;
+    const vw = ctx.measureText(chipRow.value).width;
+    const padX = 28 * scale;
+    const h = 62 * scale;
+    const w = lw + vw + padX * 2;
+    const x = cx - w / 2;
+    if (draw) {
+      ctx.fillStyle = C.accentSoft;
+      roundRect(ctx, x, y, w, h, h / 2);
+      ctx.fill();
+      ctx.strokeStyle = C.accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `600 ${Math.round(32 * scale)}px ${SANS}`;
+      ctx.fillStyle = C.textMuted;
+      ctx.fillText(labelText, x + padX, y + h / 2);
+      ctx.font = `800 ${Math.round(32 * scale)}px ${SANS}`;
+      ctx.fillStyle = C.secondary;
+      ctx.fillText(chipRow.value, x + padX + lw, y + h / 2);
+      ctx.textBaseline = 'top';
+    }
+    y += h + 10 * scale;
   }
   return y;
 }
@@ -169,13 +217,24 @@ export async function renderShareCard(model: ShareCardModel): Promise<Blob> {
   ctx.fillText('ॐ  DainikMantra', SHARE_CARD_WIDTH / 2, 62);
   ctx.font = `700 66px ${SANS}`;
   ctx.fillText(model.eyebrow, SHARE_CARD_WIDTH / 2, 126);
-  ctx.font = `500 34px ${SANS}`;
-  ctx.fillStyle = '#FFF3E0';
-  ctx.fillText(model.dateLabel, SHARE_CARD_WIDTH / 2, 218);
+  // Date in a soft pill
+  ctx.font = `600 32px ${SANS}`;
+  const dw = ctx.measureText(model.dateLabel).width + 56;
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  roundRect(ctx, (SHARE_CARD_WIDTH - dw) / 2, 208, dw, 50, 25);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(model.dateLabel, SHARE_CARD_WIDTH / 2, 233);
+  ctx.textBaseline = 'top';
+  // Golden rule under the header
+  ctx.fillStyle = C.accent;
+  ctx.fillRect(24, HEADER_BOTTOM - 8, SHARE_CARD_WIDTH - 48, 8);
 
   // Content, shrunk until it fits above the footer
-  let scale = 1;
-  while (scale > 0.55 && layoutContent(ctx, model, scale, false) > FOOTER_TOP - 30) scale -= 0.05;
+  // Largest type scale (up to 1.2 for short content) that still fits above the footer.
+  let scale = 1.2;
+  while (scale > 0.5 && layoutContent(ctx, model, scale, false) > FOOTER_TOP - 30) scale -= 0.04;
   // Centre shorter content vertically between the header and footer bands.
   const used = layoutContent(ctx, model, scale, false);
   const offsetY = Math.max(0, (FOOTER_TOP - 30 - used) / 2);

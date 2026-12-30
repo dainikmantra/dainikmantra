@@ -162,7 +162,9 @@ export function MobileStateProvider({ children }: { children: React.ReactNode })
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [wasSessionRestored, setWasSessionRestored] = useState(false);
 
-  const [audioStatusOverride, setAudioStatusOverride] = useState<AudioPlaybackStatus | null>(null);
+  // Start idle: the player preloads the last track on launch, which would otherwise read as
+  // "paused" and pop up the mini player before the user has played anything.
+  const [audioStatusOverride, setAudioStatusOverride] = useState<AudioPlaybackStatus | null>('idle');
   const [audioError, setAudioError] = useState<NoticeDescriptor | null>(null);
   const [isFullPlayerOpen, setIsFullPlayerOpen] = useState(false);
   const [realSubscription, setRealSubscription] = useState<SubscriptionRecord | null>(null);
